@@ -2,8 +2,9 @@ import path from "node:path";
 import {readFileSync} from "node:fs";
 import { defineConfig } from "vitest/config";
 
-const network = process.env.NEXT_PUBLIC_TESTNET ?? 'bsc-testnet';
-const names:Record<string,string> = {'bsc-testnet':'bsc-testnet-97','arbitrum-sepolia':'arbitrum-sepolia-421614','robinhood-testnet':'robinhood-testnet-46630'};
+const network = process.env.NEXT_PUBLIC_TESTNET ?? 'arbitrum-sepolia';
+const names:Record<string,string> = {'arbitrum-sepolia':'arbitrum-sepolia-421614','robinhood-testnet':'robinhood-testnet-46630'};
+if(!Object.hasOwn(names,network)) throw Error('Tests support arbitrum-sepolia and robinhood-testnet only.');
 export default defineConfig({
   define:{
     "process.env.NEXT_PUBLIC_DEPLOYMENT_MANIFEST":JSON.stringify(readFileSync(path.resolve(__dirname,`../contracts/deployments/${names[network]}.json`),"utf8")),
@@ -18,6 +19,9 @@ export default defineConfig({
     },
   },
   test: {
+    env: {NEXT_PUBLIC_TESTNET: network},
+    // Keep two-network runs bounded alongside local app servers/type checking.
+    maxWorkers: 4,
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
   },

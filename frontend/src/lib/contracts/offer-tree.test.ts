@@ -1,3 +1,4 @@
+import {ACTIVE_CHAIN_ID} from '@/lib/networks';
 import { describe, it, expect } from 'vitest';
 import { hashOffer, offerTypedData, ratifierData, tickToPrice, priceToTick, type ChainOffer } from './offer-tree';
 import { decodeAbiParameters, parseAbiParameters, zeroAddress } from 'viem';
@@ -12,7 +13,7 @@ describe('contract-compatible OfferTree',()=>{
     expect(hashOffer(vector)).toBe('0xba59009c7191768c5729d78dfcee90a25d9c5cdc7c93aa3d1e71a114b21964cd');
     expect(hashOffer({...vector,tick:4001n})).not.toBe(hashOffer(vector));
     const typed=offerTypedData(vector);
-    expect(typed.domain).toEqual({chainId:97,verifyingContract:address('55')});
+    expect(typed.domain).toEqual({chainId:ACTIVE_CHAIN_ID,verifyingContract:address('55')});
   });
   it('matches Solidity tick rounding and rejects ticks outside the curve',()=>{
     expect(tickToPrice(2910n)).toBe(500000000000000000n);

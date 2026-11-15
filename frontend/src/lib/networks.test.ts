@@ -1,9 +1,11 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import { NETWORKS, isSupportedWalletChain } from './networks';
+import { NETWORKS, ACTIVE_CHAIN_ID, isSupportedWalletChain } from './networks';
 afterEach(()=>{vi.unstubAllEnvs();vi.resetModules();});
 describe('supported wallet networks', () => {
-  it('preserves the historical BSC test profile while hiding it from public selection',()=>{
-    expect(isSupportedWalletChain(97)).toBe(true);
+  it('accepts only the selected supported testnet while hiding historical BSC',()=>{
+    expect([421614,46630]).toContain(ACTIVE_CHAIN_ID);
+    expect(isSupportedWalletChain(ACTIVE_CHAIN_ID)).toBe(true);
+    expect(isSupportedWalletChain(97)).toBe(false);
     expect(isSupportedWalletChain(56)).toBe(false);
     expect(NETWORKS.filter(n=>n.status==='enabled').map(n=>n.chainId)).toEqual([421614,46630]);
     expect(NETWORKS.some(n=>n.label.includes('BNB'))).toBe(false);

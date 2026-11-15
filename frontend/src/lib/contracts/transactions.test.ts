@@ -1,3 +1,4 @@
+import {ACTIVE_CHAIN_ID} from '@/lib/networks';
 import {it,expect} from 'vitest';
 import {executeWalletTransaction,parseTokenAmount,repaymentAmount,availablePayout} from './transactions';
 const hash=`0x${'1'.repeat(64)}` as const;
@@ -22,12 +23,12 @@ it('rejects wrong chain and invalid precision before asking the wallet',async()=
 });
 it('never broadcasts after the account changes during simulation',async()=>{
   let identity='a:1',writes=0;
-  await expect(executeWalletTransaction({chainId:97,identity,current:()=>identity,simulate:async()=>{identity='b:2'},write:async()=>{writes++;return hash},receipt:async()=>({status:'success'}),stage:()=>{}})).rejects.toThrow('Wallet changed');
+  await expect(executeWalletTransaction({chainId:ACTIVE_CHAIN_ID,identity,current:()=>identity,simulate:async()=>{identity='b:2'},write:async()=>{writes++;return hash},receipt:async()=>({status:'success'}),stage:()=>{}})).rejects.toThrow('Wallet changed');
   expect(writes).toBe(0);
 });
 it('rejects a reverted receipt and only marks indexing after successful confirmation',async()=>{
   const stages:string[]=[];
-  const base={chainId:97,identity:'a',current:()=> 'a',simulate:async()=>{},write:async()=>hash,stage:(s:string)=>{stages.push(s)}};
+  const base={chainId:ACTIVE_CHAIN_ID,identity:'a',current:()=> 'a',simulate:async()=>{},write:async()=>hash,stage:(s:string)=>{stages.push(s)}};
   await expect(executeWalletTransaction({...base,receipt:async()=>({status:'reverted'})})).rejects.toThrow('reverted');
   expect(stages).not.toContain('indexing');stages.length=0;
   await executeWalletTransaction({...base,receipt:async()=>({status:'success'})});
@@ -35,11 +36,11 @@ it('rejects a reverted receipt and only marks indexing after successful confirma
 });
 it('does not report another wallet as confirmed after signing',async()=>{
   let identity='a'; const stages:string[]=[];
-  await expect(executeWalletTransaction({chainId:97,identity,current:()=>identity,simulate:async()=>{},write:async()=>{identity='b';return hash},receipt:async()=>({status:'success'}),stage:s=>{stages.push(s)}})).rejects.toThrow('Wallet changed');
+  await expect(executeWalletTransaction({chainId:ACTIVE_CHAIN_ID,identity,current:()=>identity,simulate:async()=>{},write:async()=>{identity='b';return hash},receipt:async()=>({status:'success'}),stage:s=>{stages.push(s)}})).rejects.toThrow('Wallet changed');
   expect(stages).not.toContain('confirmed');
 });
 it('a rejected approval is not treated as a submitted transaction',async()=>{
   const stages:string[]=[];
-  await expect(executeWalletTransaction({chainId:97,identity:'a',current:()=> 'a',simulate:async()=>{},write:async()=>{throw Error('User rejected request')},receipt:async()=>({status:'success'}),stage:s=>{stages.push(s)}})).rejects.toThrow('rejected');
+  await expect(executeWalletTransaction({chainId:ACTIVE_CHAIN_ID,identity:'a',current:()=> 'a',simulate:async()=>{},write:async()=>{throw Error('User rejected request')},receipt:async()=>({status:'success'}),stage:s=>{stages.push(s)}})).rejects.toThrow('rejected');
   expect(stages).not.toContain('submitted');
 });

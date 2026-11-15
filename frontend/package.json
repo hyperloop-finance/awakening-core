@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
+    "test": "pnpm test:arbitrum && pnpm test:robinhood",
+    "test:arbitrum": "NEXT_PUBLIC_TESTNET=arbitrum-sepolia vitest run",
+    "test:robinhood": "NEXT_PUBLIC_TESTNET=robinhood-testnet vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {

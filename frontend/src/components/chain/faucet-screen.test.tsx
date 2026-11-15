@@ -1,16 +1,17 @@
+import {ACTIVE_CHAIN_ID,ACTIVE_PROFILE,ACTIVE_CHAIN_LABEL,EXPLORER_URL} from '@/lib/networks';
 import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {beforeEach, expect, it, vi} from 'vitest';
 import {FaucetScreen} from './faucet-screen';
-import {deployment} from '@/lib/contracts/generated';
+import {deployment} from '@/lib/contracts/selected-deployment';
 import {faucetTokens} from '@/lib/contracts/faucet';
 import type {RuntimeConfig} from '@/lib/api/types';
 
-const mocks = vi.hoisted(() => ({wallet: undefined as string | undefined, chainId: 97, openWallet: vi.fn(), readContract: vi.fn(), tx: vi.fn(), check: vi.fn(), clearStatus: vi.fn(), switchChainAsync: vi.fn(), watchAsset:vi.fn(), getChainId:vi.fn(), getAddresses:vi.fn()}));
+const mocks = vi.hoisted(() => ({wallet: undefined as string | undefined, chainId: 0, openWallet: vi.fn(), readContract: vi.fn(), tx: vi.fn(), check: vi.fn(), clearStatus: vi.fn(), switchChainAsync: vi.fn(), watchAsset:vi.fn(), getChainId:vi.fn(), getAddresses:vi.fn()}));
 vi.mock('@/components/shell/wallet', () => ({useWalletIdentity: () => mocks}));
 vi.mock('wagmi', () => ({usePublicClient: () => mocks, useSwitchChain: () => ({switchChainAsync: mocks.switchChainAsync}),useWalletClient:()=>({data:mocks})}));
 vi.mock('./use-chain-wallet', () => ({useChainWallet: () => ({session: () => ({tx: mocks.tx, check: mocks.check}), clearStatus: mocks.clearStatus})}));
-const config: RuntimeConfig = {profile:'bsc-testnet',chainId:97,rpcUrlConfigured:true,contractsReady:true,verificationStatus:'VERIFIED',transactionsEnabled:true,awakeningAddress:deployment.contracts.Awakening,settlementAddress:deployment.contracts.AwakeningSettlement,patAddress:deployment.contracts.AttestedPAT,optionVaultAddress:deployment.contracts.OptionVault,ratifierAddress:deployment.contracts.EcrecoverRatifier};
-beforeEach(() => {vi.clearAllMocks(); mocks.wallet=undefined; mocks.chainId=97; mocks.readContract.mockResolvedValue(0n); mocks.tx.mockResolvedValue(`0x${'a'.repeat(64)}`); mocks.watchAsset.mockResolvedValue(true);mocks.getChainId.mockResolvedValue(97);mocks.getAddresses.mockResolvedValue([deployment.deployer]);});
+const config: RuntimeConfig = {profile:ACTIVE_PROFILE,chainId:ACTIVE_CHAIN_ID,rpcUrlConfigured:true,contractsReady:true,verificationStatus:'VERIFIED',transactionsEnabled:true,awakeningAddress:deployment.contracts.Awakening,settlementAddress:deployment.contracts.AwakeningSettlement,patAddress:deployment.contracts.AttestedPAT,optionVaultAddress:deployment.contracts.OptionVault,ratifierAddress:deployment.contracts.EcrecoverRatifier};
+beforeEach(() => {vi.clearAllMocks(); mocks.wallet=undefined; mocks.chainId=ACTIVE_CHAIN_ID; mocks.readContract.mockResolvedValue(0n); mocks.tx.mockResolvedValue(`0x${'a'.repeat(64)}`); mocks.watchAsset.mockResolvedValue(true);mocks.getChainId.mockResolvedValue(ACTIVE_CHAIN_ID);mocks.getAddresses.mockResolvedValue([deployment.deployer]);});
 it('offers wallet import for every token using real chain metadata, without a transaction',async()=>{
   mocks.wallet=deployment.deployer;
   render(<FaucetScreen config={config}/>);
@@ -46,12 +47,12 @@ it('connects or switches network before importing a token',async()=>{
   mocks.wallet=deployment.deployer;mocks.chainId=1;
   view.rerender(<FaucetScreen config={config}/>);
   fireEvent.click(screen.getByRole('button',{name:'Add BTC to wallet'}));
-  await waitFor(()=>expect(mocks.switchChainAsync).toHaveBeenCalledWith({chainId:97}));
+  await waitFor(()=>expect(mocks.switchChainAsync).toHaveBeenCalledWith({chainId:ACTIVE_CHAIN_ID}));
   expect(mocks.watchAsset).not.toHaveBeenCalled();
 });
 it('shows five identifiable test assets and connects before claiming', () => {
   render(<FaucetScreen config={config}/>);
-  expect(screen.queryByText('Chain ID 97')).not.toBeInTheDocument();
+  expect(screen.queryByText(`Chain ID ${ACTIVE_CHAIN_ID}`)).not.toBeInTheDocument();
   expect(screen.queryByText('Ready for a test drive?')).not.toBeInTheDocument();
   expect(screen.getByRole('link',{name:/Explore markets/})).toHaveAttribute('href','/markets');
   expect(screen.queryByText('Faucet')).not.toBeInTheDocument();
@@ -62,8 +63,8 @@ it('shows five identifiable test assets and connects before claiming', () => {
 it('switches the network without sending a claim', async () => {
   mocks.wallet=deployment.deployer; mocks.chainId=1;
   render(<FaucetScreen config={config}/>);
-  fireEvent.click(screen.getAllByRole('button',{name:'Switch to BNB Testnet'})[0]);
-  await waitFor(() => expect(mocks.switchChainAsync).toHaveBeenCalledWith({chainId:97}));
+  fireEvent.click(screen.getAllByRole('button',{name:`Switch to ${ACTIVE_CHAIN_LABEL}`})[0]);
+  await waitFor(() => expect(mocks.switchChainAsync).toHaveBeenCalledWith({chainId:ACTIVE_CHAIN_ID}));
   expect(mocks.tx).not.toHaveBeenCalled();
 });
 it('waits for confirmation, prevents duplicate claims and links the receipt', async () => {
@@ -77,7 +78,7 @@ it('waits for confirmation, prevents duplicate claims and links the receipt', as
   finish(`0x${'a'.repeat(64)}`);
   expect(await screen.findByText(/1,000 BTC received successfully/)).toBeInTheDocument();
   expect(screen.getByText('View transaction')).not.toBeVisible();
-  expect(screen.getByText('View transaction')).toHaveAttribute('href',`https://testnet.bscscan.com/tx/0x${'a'.repeat(64)}`);
+  expect(screen.getByText('View transaction')).toHaveAttribute('href',`${EXPLORER_URL}/tx/0x${'a'.repeat(64)}`);
   expect(mocks.tx).toHaveBeenCalledTimes(1);
 });
 it('does not turn a balance RPC failure into a zero balance and permits retry', async () => {

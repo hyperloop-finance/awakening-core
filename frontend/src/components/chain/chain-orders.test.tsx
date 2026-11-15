@@ -1,22 +1,25 @@
+import {ACTIVE_CHAIN_ID,ACTIVE_PROFILE} from '@/lib/networks';
 import {render,screen,fireEvent,waitFor,within} from '@testing-library/react';
-import {beforeEach,it,expect,vi} from 'vitest';
+import {afterEach,beforeEach,it,expect,vi} from 'vitest';
 import {ChainWorkspace} from './chain-workspace';
-import {deployment} from '@/lib/contracts/generated';
+import {deployment} from '@/lib/contracts/selected-deployment';
 import {hashOffer,type ChainOffer} from '@/lib/contracts/offer-tree';
 import type {RuntimeConfig} from '@/lib/api/types';
 const mocks=vi.hoisted(()=>({markets:vi.fn(),orders:vi.fn(),create:vi.fn(),approve:vi.fn(),sign:vi.fn(),tx:vi.fn(),getBlock:vi.fn(),readContract:vi.fn(),check:vi.fn(),clearStatus:vi.fn()}));
 vi.mock('@/lib/api/chain',()=>({chainApi:mocks}));
-vi.mock('@/components/shell/wallet',()=>({useWalletIdentity:()=>({wallet:deployment.deployer,chainId:97,openWallet:vi.fn()})}));
+vi.mock('@/components/shell/wallet',()=>({useWalletIdentity:()=>({wallet:deployment.deployer,chainId:ACTIVE_CHAIN_ID,openWallet:vi.fn()})}));
 vi.mock('./use-chain-wallet',()=>({useChainWallet:()=>({status:{stage:'awaiting-signature'},clearStatus:mocks.clearStatus,session:()=>({account:deployment.deployer,approve:mocks.approve,sign:mocks.sign,tx:mocks.tx,check:mocks.check,publicClient:{getBlock:mocks.getBlock,readContract:mocks.readContract}})})}));
-const config:RuntimeConfig={profile:'bsc-testnet',chainId:97,rpcUrlConfigured:true,contractsReady:true,verificationStatus:'VERIFIED',transactionsEnabled:true,awakeningAddress:deployment.contracts.Awakening,settlementAddress:deployment.contracts.AwakeningSettlement,patAddress:deployment.contracts.AttestedPAT,optionVaultAddress:deployment.contracts.OptionVault,ratifierAddress:deployment.contracts.EcrecoverRatifier};
+const config:RuntimeConfig={profile:ACTIVE_PROFILE,chainId:ACTIVE_CHAIN_ID,rpcUrlConfigured:true,contractsReady:true,verificationStatus:'VERIFIED',transactionsEnabled:true,awakeningAddress:deployment.contracts.Awakening,settlementAddress:deployment.contracts.AwakeningSettlement,patAddress:deployment.contracts.AttestedPAT,optionVaultAddress:deployment.contracts.OptionVault,ratifierAddress:deployment.contracts.EcrecoverRatifier};
 beforeEach(()=>{
   vi.clearAllMocks();
-  mocks.markets.mockResolvedValue({chainId:97,observedBlock:123,markets:[{...deployment.markets[0],totalUnits:'0',withdrawable:'0',tickSpacing:'4'}]});
-  mocks.orders.mockResolvedValue({chainId:97,orders:[]});mocks.create.mockResolvedValue({});
+  vi.spyOn(Date,'now').mockReturnValue(Date.parse('2026-11-15T12:00:00Z'));
+  mocks.markets.mockResolvedValue({chainId:ACTIVE_CHAIN_ID,observedBlock:123,markets:[{...deployment.markets[0],totalUnits:'0',withdrawable:'0',tickSpacing:'4'}]});
+  mocks.orders.mockResolvedValue({chainId:ACTIVE_CHAIN_ID,orders:[]});mocks.create.mockResolvedValue({});
   mocks.getBlock.mockResolvedValue({timestamp:BigInt(Math.floor(Date.now()/1000))});
   mocks.readContract.mockResolvedValue(true);mocks.approve.mockResolvedValue(undefined);
   mocks.sign.mockResolvedValue(`0x${'11'.repeat(65)}`);
 });
+afterEach(()=>{vi.restoreAllMocks();});
 const mount=async()=>{render(<ChainWorkspace pathname="/orders" config={config}/>);await screen.findByRole('heading',{name:'Place an order'});};
 it('reviews the exact Offer before any wallet approval and submits the same signed values',async()=>{
   await mount();
@@ -73,7 +76,7 @@ it('does not show raw wallet rejection arguments or internal transaction stages'
   await mount();fireEvent.click(screen.getByRole('button',{name:'Review order'}));
   const dialog=await screen.findByRole('dialog',{name:'Review signed order'});
   mocks.readContract.mockResolvedValue(false);
-  mocks.tx.mockRejectedValueOnce(Error('User rejected the request. Request Arguments: chain: BNB Smart Chain Testnet data: 0xbb1f12aa Details: User denied transaction signature. Version: viem@2.55.10'));
+  mocks.tx.mockRejectedValueOnce(Error('User rejected the request. Request Arguments: chain: testnet data: 0xbb1f12aa Details: User denied transaction signature. Version: viem@2.55.10'));
   fireEvent.click(within(dialog).getByRole('button',{name:'Confirm & sign order'}));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('Request cancelled in your wallet.');
   expect(screen.queryByText(/Request Arguments:/)).not.toBeInTheDocument();

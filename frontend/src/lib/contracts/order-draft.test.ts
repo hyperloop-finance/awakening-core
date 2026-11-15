@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {zeroAddress} from 'viem';
-import {deployment} from './generated';
+import {deployment} from './selected-deployment';
 import {buildOrderOffer,minimumOrderCollateral,type OrderDraft} from './order-draft';
 const draft:OrderDraft={marketId:deployment.markets[0].id,side:'BORROW',units:'500',tick:'4000',validityMinutes:'60'};
 const now=BigInt(deployment.markets[0].market.maturity)-86400n;

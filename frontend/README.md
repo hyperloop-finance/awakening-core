@@ -1,8 +1,34 @@
 # Awakening Frontend
 
-## Current BNB testnet application
+## Current testnets and regression tests
 
-Use [the unified workspace startup guide](../docs/local-bsc-testnet.md) for the current application, real wallet interactions, and BNB testnet deployment. The frontend runs from this directory; no separate Git worktree is required. The current environment template selects `api` and the local backend on port 8082. Routes include `/faucet` as well as Markets, Orders, Positions, and Settlement.
+The active application targets **Arbitrum Sepolia (421614)** and **Robinhood
+Testnet (46630)**. Run `pnpm test` to run the complete frontend suite once for
+each network. Each run loads that network's real deployment and faucet manifests;
+it does not send live transactions or require a funded wallet.
+
+```sh
+pnpm test                  # both networks, sequentially
+pnpm test:arbitrum         # Arbitrum only
+pnpm test:robinhood        # Robinhood only
+pnpm test:arbitrum src/components/chain/chain-orders.test.tsx
+pnpm exec tsc --noEmit
+```
+
+Direct `pnpm exec vitest run` and `pnpm test:watch` default to Arbitrum.
+For Robinhood watch mode, use `NEXT_PUBLIC_TESTNET=robinhood-testnet pnpm test:watch`.
+BNB is not part of the current test matrix. Chain ID 97 remains only as a rejected
+network case in current network-isolation tests; historical deployment artifacts
+have not been deleted.
+
+The account/order UI suites pin their own test clock to 2026-11-15, before the
+normal markets mature, and restore it after each test. Expired-market and
+120-second cutoff cases explicitly move the clock across maturity. Never change
+real contract maturities or disable expiration checks to make tests pass.
+
+## Historical BNB testnet application
+
+The [original workspace startup guide](../docs/local-bsc-testnet.md) describes the historical BNB deployment and port 8082. It is not the active dual-testnet configuration. Routes include `/faucet` as well as Markets, Orders, Positions, and Settlement.
 
 The notes below describe the original mock/preview workflow, not the current testnet deployment or wallet UI. For current architecture and transaction safeguards, see [architecture overview](../docs/architecture-overview.md).
 

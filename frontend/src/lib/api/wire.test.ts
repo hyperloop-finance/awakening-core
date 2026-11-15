@@ -1,3 +1,4 @@
+import {ACTIVE_CHAIN_ID,ACTIVE_PROFILE} from '@/lib/networks';
 import { describe, expect, it } from "vitest";
 import {
   parseMarketsResponse,
@@ -36,7 +37,7 @@ const quote = {
 
 describe("OpenAPI wire adapters", () => {
   it("preserves verified testnet capabilities without enabling missing flags",()=>{
-    const raw={profile:'bsc-testnet',chainId:97,rpcUrlConfigured:true,contractsReady:true,verificationStatus:'VERIFIED',observedBlock:123,transactionsEnabled:false,ratifierAddress:'0x1111111111111111111111111111111111111111'};
+    const raw={profile:ACTIVE_PROFILE,chainId:ACTIVE_CHAIN_ID,rpcUrlConfigured:true,contractsReady:true,verificationStatus:'VERIFIED',observedBlock:123,transactionsEnabled:false,ratifierAddress:'0x1111111111111111111111111111111111111111'};
     expect(parseRuntimeConfig(raw).verificationStatus).toBe('VERIFIED');
     expect(parseRuntimeConfig(raw).transactionsEnabled).toBe(false);
   });

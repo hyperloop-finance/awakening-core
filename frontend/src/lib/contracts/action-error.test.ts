@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest';
 import {actionErrorMessage} from './transactions';
 it('turns a verbose viem rejection into a short message without transaction arguments',()=>{
-  const error=new Error('User rejected the request.\nRequest Arguments: chain: BNB Smart Chain Testnet from: 0x123 data: 0xbb1f12aa\nDetails: User denied transaction signature.\nVersion: viem@2.55.10');
+  const error=new Error('User rejected the request.\nRequest Arguments: chain: Arbitrum Sepolia from: 0x123 data: 0xbb1f12aa\nDetails: User denied transaction signature.\nVersion: viem@2.55.10');
   expect(actionErrorMessage(error)).toBe('Request cancelled in your wallet.');
   expect(actionErrorMessage({cause:{cause:{code:4001}}})).toBe('Request cancelled in your wallet.');
 });

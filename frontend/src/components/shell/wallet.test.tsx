@@ -16,7 +16,7 @@ vi.mock('wagmi',()=>({
   useAccount:()=>({address:state.address,chainId:state.chainId,isConnected:!!state.address}),
   useSwitchChain:()=>({switchChainAsync:state.switchChain}),
 }));
-beforeEach(()=>{vi.clearAllMocks();state.address=undefined;state.chainId=undefined;state.switchChain.mockResolvedValue({id:97});});
+beforeEach(()=>{vi.clearAllMocks();state.address=undefined;state.chainId=undefined;state.switchChain.mockImplementation(async({chainId}:{chainId:number})=>({id:chainId}));});
 const mount=()=>render(<WalletProvider><WalletControls/></WalletProvider>);
 
 describe('RainbowKit wallet controls',()=>{
@@ -25,7 +25,7 @@ describe('RainbowKit wallet controls',()=>{
     expect(state.openConnect).toHaveBeenCalledOnce();expect(state.openAccount).not.toHaveBeenCalled();
   });
   it('opens account management and shows the connected address',()=>{
-    state.address='0x1111111111111111111111111111111111111111';state.chainId=97;mount();
+    state.address='0x1111111111111111111111111111111111111111';state.chainId=networks.ACTIVE_CHAIN_ID;mount();
     const button=screen.getByRole('button',{name:'Manage wallet'});
     expect(button).toHaveTextContent('0x1111…1111');fireEvent.click(button);
     expect(state.openAccount).toHaveBeenCalledOnce();expect(state.openConnect).not.toHaveBeenCalled();
@@ -43,15 +43,17 @@ describe('RainbowKit wallet controls',()=>{
     fireEvent.click(screen.getByRole('tab',{name:'Testnets'}));
     fireEvent.click(screen.getByRole('button',{name:'Switch to Arbitrum Testnet'}));
     await waitFor(()=>expect(state.switchChain).toHaveBeenCalledWith({chainId:421614}));
-    expect(networks.navigateToNetwork).toHaveBeenCalledWith(expect.objectContaining({url:'/markets'}));
     await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    if(networks.ACTIVE_CHAIN_ID===421614)expect(networks.navigateToNetwork).not.toHaveBeenCalled();
+    else expect(networks.navigateToNetwork).toHaveBeenCalledWith(expect.objectContaining({url:'/markets'}));
   });
-  it('switches the wallet to Robinhood before navigating to its build',async()=>{
-    state.address='0x1111111111111111111111111111111111111111';state.chainId=421614;mount();
+  it('switches the wallet to the other supported network before navigating to its build',async()=>{
+    const target=networks.ACTIVE_CHAIN_ID===421614?{label:'Robinhood Testnet',id:46630,url:'/robinhood/markets'}:{label:'Arbitrum Testnet',id:421614,url:'/markets'};
+    state.address='0x1111111111111111111111111111111111111111';state.chainId=networks.ACTIVE_CHAIN_ID;mount();
     fireEvent.click(screen.getByRole('button',{name:/Select network/}));
-    fireEvent.click(screen.getByRole('button',{name:'Switch to Robinhood Testnet'}));
-    await waitFor(()=>expect(state.switchChain).toHaveBeenCalledWith({chainId:46630}));
-    await waitFor(()=>expect(networks.navigateToNetwork).toHaveBeenCalledWith(expect.objectContaining({url:'/robinhood/markets'})));
+    fireEvent.click(screen.getByRole('button',{name:`Switch to ${target.label}`}));
+    await waitFor(()=>expect(state.switchChain).toHaveBeenCalledWith({chainId:target.id}));
+    await waitFor(()=>expect(networks.navigateToNetwork).toHaveBeenCalledWith(expect.objectContaining({url:target.url})));
   });
   it('retains network switching errors and permits retry',async()=>{
     state.address='0x1111111111111111111111111111111111111111';state.chainId=56;
