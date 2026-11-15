@@ -665,6 +665,23 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .faucet-feedback { color: var(--lavender); overflow-wrap: anywhere; }
 .faucet-feedback p { margin: 18px 0; }
 .faucet-feedback a { color: var(--text); text-underline-offset: 4px; }
+.faucet-claim-status { display: flex; justify-content: flex-end; margin-top: 16px; }
+.faucet-claim-dialog { text-align: center; }
+.faucet-result-icon { width: 48px; height: 48px; margin: 24px auto 20px; color: var(--lavender); }
+.faucet-result-icon svg { width: 100%; height: 100%; }
+.faucet-result-icon.is-error { color: var(--danger); }
+.faucet-result-icon.is-pending svg { animation: faucet-pending-spin 1.4s linear infinite; }
+.faucet-result-context { margin: 0 0 16px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.faucet-result-context span { color: var(--text-muted); font-size: 14px; font-weight: 400; }
+.faucet-result-description { margin: 0; color: var(--text-mid); font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.faucet-result-note { margin: 16px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.6; }
+.faucet-result-details { margin-top: 16px; text-align: left; font-size: 13px; color: var(--text-muted); }
+.faucet-result-details summary { cursor: pointer; padding: 10px 0; }
+.faucet-result-details p { margin: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.faucet-result-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.faucet-result-actions > * { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; min-height: 44px; }
+@keyframes faucet-pending-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .faucet-result-icon.is-pending svg { animation: none; } }
 .faucet-footer { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; padding-top: 28px; }
 .faucet-footer p { color: var(--text-muted); font-size: 13px; line-height: 1.7; margin: 8px 0 12px; max-width: 65ch; }
 .faucet-footer > p { margin-top: 0; }

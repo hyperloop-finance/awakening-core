@@ -9,6 +9,7 @@ import {assertTrustedRuntime} from '@/lib/contracts/live-model';
 import {offerTypedData,type ChainOffer} from '@/lib/contracts/offer-tree';
 import {assertWalletIdentity,executeWalletTransaction,type TransactionStage} from '@/lib/contracts/transactions';
 import type {RuntimeConfig} from '@/lib/api/types';
+import {transactionFees} from '@/lib/contracts/transaction-fees';
 
 export function useChainWallet(config:RuntimeConfig) {
   const {address,chainId}=useAccount();
@@ -38,7 +39,20 @@ export function useChainWallet(config:RuntimeConfig) {
       await verifyWallet();
       return executeWalletTransaction({chainId:ACTIVE_CHAIN_ID,identity:captured,current:()=>identity.current,
         simulate:()=>publicClient!.call({account,to,data}),
-        write:async()=>{await verifyWallet();return walletClient!.sendTransaction({account,chain:ACTIVE_CHAIN,to,data,value:0n});},
+        write:async()=>{
+          await verifyWallet();
+          // Only verified faucet() calls opt in. Lending and approval transactions
+          // retain the wallet's original fee estimation, even for the same token.
+          if(!isTrustedFaucetCall(to,data)) {
+            return walletClient!.sendTransaction({account,chain:ACTIVE_CHAIN,to,data,value:0n});
+          }
+          const [block,gasPrice]=await Promise.all([
+            publicClient!.getBlock({blockTag:'latest'}),publicClient!.getGasPrice(),
+          ]);
+          const fees=transactionFees(block.baseFeePerGas??null,gasPrice);
+          await verifyWallet();
+          return walletClient!.sendTransaction({account,chain:ACTIVE_CHAIN,to,data,value:0n,...fees});
+        },
         receipt:hash=>publicClient!.waitForTransactionReceipt({hash,confirmations:1,timeout:120000}),
         stage:(stage,hash)=>{check();setStatus({stage,hash});},
       });

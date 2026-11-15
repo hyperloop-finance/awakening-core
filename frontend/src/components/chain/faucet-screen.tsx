@@ -12,6 +12,8 @@ import {faucetCalldata, faucetTokens} from '@/lib/contracts/faucet';
 import {useWalletIdentity} from '@/components/shell/wallet';
 import {walletError} from '@/components/shell/wallet-modal';
 import {useChainWallet} from './use-chain-wallet';
+import {actionErrorMessage} from '@/lib/contracts/transactions';
+import {FaucetClaimDialog} from './faucet-claim-dialog';
 
 function LinkArrow({external=false}:{external?:boolean}) {
   return <svg className="faucet-link-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={external?'M6 14 14 6M6 6h8v8':'M4 10h12M11 5l5 5-5 5'}/></svg>;
@@ -36,6 +38,8 @@ function FaucetSession({config,openWallet,wallet,chainId}:{config:RuntimeConfig;
   const [walletNotice, setWalletNotice] = useState<string>();
   const [error, setError] = useState<string>();
   const [success, setSuccess] = useState<{symbol:string;hash:Hex}>();
+  const [claimToken,setClaimToken]=useState<typeof faucetTokens[number]>();
+  const [claimOpen,setClaimOpen]=useState(false);
   const lock = useRef(false), alive = useRef(true), reads = useRef(0);
   useEffect(() => {
     const pendingReads=reads;
@@ -90,19 +94,19 @@ function FaucetSession({config,openWallet,wallet,chainId}:{config:RuntimeConfig;
     if(!wallet) {openWallet(); return;}
     if(lock.current) return;
     lock.current=true; setBusy(token.symbol); setError(undefined); setSuccess(undefined); signing.clearStatus();
+    setClaimToken(token);setClaimOpen(true);
     try {
-      if(chainId!==ACTIVE_CHAIN_ID) {await switchChainAsync({chainId:ACTIVE_CHAIN_ID}); return;}
+      if(chainId!==ACTIVE_CHAIN_ID) {await switchChainAsync({chainId:ACTIVE_CHAIN_ID}); if(alive.current){setClaimOpen(false);setClaimToken(undefined);} return;}
       if(!enabled) throw Error('Testnet transactions are unavailable.');
       const session = signing.session();
       const hash = await session.tx(token.address,faucetCalldata);
       session.check();
       if(alive.current) {setSuccess({symbol:token.symbol,hash}); await refresh();}
     } catch(reason) {
-      if(alive.current) setError(walletError(reason));
+      if(alive.current) setError(actionErrorMessage(reason));
     } finally {lock.current=false; if(alive.current) setBusy(undefined);}
   }
   const stage = signing.status?.stage;
-  const pendingText = stage==='submitted' ? 'Confirming transaction…' : stage==='awaiting-signature' ? 'Confirm in your wallet…' : 'Preparing transaction…';
 
   return <section className="faucet-page" aria-labelledby="faucet-title">
     <header className="faucet-header">
@@ -122,13 +126,13 @@ function FaucetSession({config,openWallet,wallet,chainId}:{config:RuntimeConfig;
           {busy===token.symbol?'Processing…':!wallet?'Connect wallet':chainId!==ACTIVE_CHAIN_ID?'Switch network':'Claim tokens'}</button>
       </article>)}
     </div>
-    <div className="faucet-feedback" hidden>
+    {claimToken&&<div className="faucet-claim-status"><button className="secondary-button" onClick={()=>setClaimOpen(true)}>View claim status</button></div>}
+    {claimOpen&&claimToken&&<FaucetClaimDialog symbol={claimToken.symbol} stage={stage} hash={success?.hash??signing.status?.hash}
+      success={Boolean(success)} error={error} switching={chainId!==ACTIVE_CHAIN_ID} onClose={()=>setClaimOpen(false)}
+      onRetry={!busy&&enabled?()=>void claim(claimToken):undefined}/>}
+    <div className="faucet-feedback">
       {adding && <p role="status">Confirm token import in your wallet.</p>}
       {walletNotice && <p role="status">{walletNotice}</p>}
-      {busy && <p role="status">{chainId!==ACTIVE_CHAIN_ID?'Confirm the network switch in your wallet.':pendingText}</p>}
-      {success && <p role="status">1,000 {success.symbol} received successfully. <a href={`${EXPLORER_URL}/tx/${success.hash}`} target="_blank" rel="noreferrer">View transaction</a></p>}
-      {error && <p role="alert">{error}</p>}
-      {!success && signing.status?.hash && <p><a href={`${EXPLORER_URL}/tx/${signing.status.hash}`} target="_blank" rel="noreferrer">View submitted transaction</a> · A submitted transaction may still confirm; check its status before retrying.</p>}
       {balanceError && <p role="alert">Balances unavailable. Check your connection and refresh balances.</p>}
       {!enabled && <p>Testnet transactions are currently unavailable. Reload once the runtime is ready.</p>}
     </div>
