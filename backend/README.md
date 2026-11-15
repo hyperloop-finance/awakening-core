@@ -1,5 +1,36 @@
 # Awakening Backend
 
+## Local dual-testnet restart and catch-up
+
+The Arbitrum Sepolia API uses port 8083 (`arbitrum-sepolia` profile);
+Robinhood uses port 8084 (`robinhood-testnet`). Each has a separate database
+schema in the existing local PostgreSQL database. Start each profile in a
+separate process and point its frontend at the matching port.
+
+After an extended offline period, `/api/v1/chain/markets` returns 503 until
+the confirmed event index catches up. `/actuator/health` alone does not
+prove that markets are ready. Do not reset the cursor or skip historical events.
+
+Use `--awakening.indexer.block-range=100000` with a provider verified to
+support 100,000-block `eth_getLogs` requests. The local Arbitrum and Robinhood
+public RPCs were checked with this range on 2026-11-07. Provider limits may
+change; lower the value if the RPC rejects the range. Without an override,
+the existing conservative defaults remain (1,000 blocks on these testnets).
+Each sync still processes at most five contiguous ranges, retaining confirmation,
+checkpoint/reorg and transactional cursor protections.
+
+Example, after building the backend and starting PostgreSQL (supply
+`AWAKENING_DATABASE_PASSWORD` via the environment):
+
+```sh
+java -jar target/awakening-backend-0.0.1-SNAPSHOT.jar \
+  --spring.profiles.active=arbitrum-sepolia --server.port=8083 \
+  --awakening.transactions-enabled=true --awakening.indexer.block-range=100000
+```
+
+For Robinhood, substitute `robinhood-testnet` and port `8084`. Confirm the
+markets endpoint returns HTTP 200 and the expected `chainId` before using it.
+
 ## Current BNB testnet application
 
 Use [the unified workspace startup guide](../LOCAL-BSC-TESTNET.md) for the `bsc-testnet` profile, PostgreSQL setup, and local API on port 8082. The backend runs from this directory; no separate Git worktree is required. This profile indexes real BNB testnet contract state and persists signed orders; it is distinct from the original in-memory preview API below.
