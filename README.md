@@ -27,7 +27,11 @@ A non-liquidative, fixed-rate, fixed-maturity lending protocol on EVM.
 
 **Under active development. Not audited. Not deployed to any mainnet.**
 
-The frontend and backend now run from this single checkout. BNB Testnet (chain 97) supports signed orders, borrowing/lending positions, repayment, payouts and a five-asset faucet. PAT protection is simulated and operator-completed; this is not live Deribit protection. See [local setup](LOCAL-BSC-TESTNET.md) and [architecture](ARCHITECTURE-OVERVIEW.md).
+The frontend and backend run from this single checkout for Arbitrum Sepolia (421614) and Robinhood Testnet (46630), with signed orders, borrowing/lending positions, repayment, payouts and a five-asset faucet. PAT protection is simulated and operator-completed; this is not live Deribit protection. See [architecture](ARCHITECTURE-OVERVIEW.md) and [deployment operations](ops/gcp/README.md).
+
+Borrow orders sign a BTC collateral budget (`maxCollateral`) alongside the debt limit and fixed price. Each partial fill allocates the remaining collateral proportionally to remaining units; cancellations restore both budgets. The contract rejects taker overrides and legacy-entry bypasses. Lender offers use `maxCollateral = 0`; the borrowing taker supplies its collateral. This Offer schema requires new signatures and the versioned deployment, so old signed orders are not migrated.
+
+The Borrow form accepts market, BTC amount, reference LTV, maximum annual rate and maturity. It refreshes the oracle reference before signing and derives the fixed USDC amount and price. LTV is an origination estimate; displayed APR excludes fees and protection premium. Existing test-token contracts are retained across the signed-collateral deployment.
 
 ## Repository structure
 

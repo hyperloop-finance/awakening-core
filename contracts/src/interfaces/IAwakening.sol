@@ -33,6 +33,7 @@ struct Offer {
     bool reduceOnly;
     uint256 maxUnits;
     uint256 maxAssets; // buyerAssets if offer.buy else sellerAssets
+    uint256 maxCollateral; // signed aggregate collateral budget for borrower-maker takeInit
 }
 
 /// @dev Settlement fee cbp values and the continuous fee are 0 until the market is created, then set to the default
@@ -95,6 +96,9 @@ struct Loan {
 enum SettlementState { PRE_MATURITY, ORACLE_READ, PAT_REDEEMED, REPAY_WINDOW_OPEN, REPAY_WINDOW_CLOSED, FINAL }
 
 interface IAwakening {
+    /// @dev Emitted by the loan delegatecall implementation; exposed here for core ABI consumers.
+    event CollateralBudgetUpdated(address indexed maker, bytes32 indexed group, uint256 consumedCollateral);
+
     /// ERRORS ///
     error AlreadyConsumed();
     error BuyerGatedFromIncreasingCredit();
@@ -130,6 +134,9 @@ interface IAwakening {
     error StrikeExceedsMax();
     error HasOutstandingDebt();
     error ZeroCollateral();
+    error ZeroUnits();
+    error InvalidCollateral();
+    error ConsumedCollateral();
     error ZeroOptionVault();
     error ZeroPat();
     error LoanAlreadyExists();
@@ -199,6 +206,8 @@ interface IAwakening {
 
     /// ENTRY-POINTS ///
     function take(Offer memory offer, bytes memory ratifierData, uint256 units, address taker, address receiverIfTakerIsSeller, address takerCallback, bytes memory takerCallbackData) external returns (uint256, uint256);
+    function consumedCollateral(address maker, bytes32 group) external view returns (uint256);
+    function BORROW_TERMS_VERSION() external view returns (uint256);
     function takeInit(Offer memory offer, bytes memory ratifierData, uint256 units, uint256 collateral, address taker) external returns (bytes32 pendingId);
     function completeTake(bytes32 pendingId, uint256 premium, bytes32 tradeId, bytes memory attestation) external;
     function cancelTake(bytes32 pendingId) external;

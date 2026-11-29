@@ -72,6 +72,9 @@ contract TwoStepTakeTest is BaseTest {
     function _initiate(uint256 units, uint256 collateral) internal returns (bytes32 pendingId) {
         deal(address(loanToken), lender, _buyerAssets(units));
         deal(address(collateralToken1), borrower, collateral);
+        offer.group = bytes32(awakening.pendingNonce() + 1);
+        offer.maxUnits = units;
+        offer.maxCollateral = collateral;
 
         vm.prank(lender);
         pendingId = awakening.takeInit(offer, hex"", units, collateral, lender);
@@ -275,6 +278,8 @@ contract TwoStepTakeTest is BaseTest {
 
         deal(address(loanToken), lender, _buyerAssets(1e18));
         deal(address(collateralToken1), borrower, 1e18);
+        offer.maxUnits = 1e18;
+        offer.maxCollateral = 1e18;
 
         vm.prank(lender);
         vm.expectRevert(IAwakening.StrikeExceedsMax.selector);
@@ -340,6 +345,9 @@ contract TwoStepTakeTest is BaseTest {
 
         deal(address(loanToken), lender, _buyerAssets(units));
         deal(address(collateralToken1), borrower, collateral);
+        offer.group = bytes32(awakening.pendingNonce() + 1);
+        offer.maxUnits = units;
+        offer.maxCollateral = collateral;
 
         vm.prank(lender);
         vm.expectRevert(IAwakening.CannotIncreaseDebtPostMaturity.selector);
@@ -356,6 +364,9 @@ contract TwoStepTakeTest is BaseTest {
 
         deal(address(loanToken), lender, _buyerAssets(units));
         deal(address(collateralToken1), borrower, collateral);
+        offer.group = bytes32(awakening.pendingNonce() + 1);
+        offer.maxUnits = units;
+        offer.maxCollateral = collateral;
 
         vm.prank(lender);
         vm.expectRevert(IAwakening.SellerGatedFromIncreasingDebt.selector);

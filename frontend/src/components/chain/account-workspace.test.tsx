@@ -38,13 +38,13 @@ it('requires a connected wallet and disables all actions for an unsafe runtime',
 });
 it('keeps expired markets out of the new-order form',()=>{
   render(<AccountWorkspace {...props} page="orders" markets={[...props.markets,{...props.markets[0],id:`0x${'3'.repeat(64)}`,market:{...props.markets[0].market,maturity:'1'}}]}/>);
-  expect(screen.getAllByRole('option')).toHaveLength(1);
+  expect(screen.getByRole('combobox',{name:/Loan term/}).querySelectorAll('option')).toHaveLength(1);
   expect(screen.getByRole('heading',{name:'Place an order'})).toBeInTheDocument();
 });
 it.each([121,120,0])('enforces the actual deployment maturity boundary at %i seconds remaining',seconds=>{
   vi.spyOn(Date,'now').mockReturnValue((Number(deployment.markets[0].market.maturity)-seconds)*1000);
   render(<AccountWorkspace {...props} page="orders"/>);
-  const button=screen.getByRole('button',{name:'Review order'});
-  if(seconds>120){expect(button).toBeEnabled();expect(screen.getAllByRole('option')).toHaveLength(1);}
-  else {expect(button).toBeDisabled();expect(screen.queryByRole('option')).not.toBeInTheDocument();}
+  const term=screen.getByRole('combobox',{name:/Loan term/});
+  if(seconds>120){expect(term).toBeEnabled();expect(screen.getByRole('combobox',{name:/Loan term/}).querySelectorAll('option')).toHaveLength(1);}
+  else {expect(term).toBeDisabled();expect(term.querySelectorAll('option')).toHaveLength(0);}
 });

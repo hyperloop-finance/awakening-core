@@ -19,6 +19,19 @@
   },
   {
     "type": "function",
+    "name": "BORROW_TERMS_VERSION",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "INITIAL_CHAIN_ID",
     "inputs": [],
     "outputs": [
@@ -299,6 +312,30 @@
     "inputs": [
       {
         "name": "user",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "group",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "consumedCollateral",
+    "inputs": [
+      {
+        "name": "maker",
         "type": "address",
         "internalType": "address"
       },
@@ -967,6 +1004,11 @@
               },
               {
                 "name": "maxAssets",
+                "type": "uint256",
+                "internalType": "uint256"
+              },
+              {
+                "name": "maxCollateral",
                 "type": "uint256",
                 "internalType": "uint256"
               }
@@ -1710,6 +1752,11 @@
             "name": "maxAssets",
             "type": "uint256",
             "internalType": "uint256"
+          },
+          {
+            "name": "maxCollateral",
+            "type": "uint256",
+            "internalType": "uint256"
           }
         ]
       },
@@ -1878,6 +1925,11 @@
           },
           {
             "name": "maxAssets",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "maxCollateral",
             "type": "uint256",
             "internalType": "uint256"
           }
@@ -2540,6 +2592,31 @@
         "type": "address",
         "indexed": true,
         "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "CollateralBudgetUpdated",
+    "inputs": [
+      {
+        "name": "maker",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "group",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "consumedCollateral",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false
@@ -3257,6 +3334,11 @@
   },
   {
     "type": "error",
+    "name": "ConsumedCollateral",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "ConsumedUnits",
     "inputs": []
   },
@@ -3278,6 +3360,11 @@
   {
     "type": "error",
     "name": "InconsistentInput",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidCollateral",
     "inputs": []
   },
   {
@@ -3523,6 +3610,11 @@
   {
     "type": "error",
     "name": "ZeroPat",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ZeroUnits",
     "inputs": []
   }
 ]

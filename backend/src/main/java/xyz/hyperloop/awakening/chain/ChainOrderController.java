@@ -21,7 +21,7 @@ public class ChainOrderController {
     }
     @GetMapping public ObjectNode list(@RequestParam(required=false) String maker){return action(()->orders.list(maker));}
     @PostMapping public ObjectNode create(@RequestBody JsonNode body){return action(()->orders.create(body));}
-    @GetMapping("/{root}/quote") public ObjectNode quote(@PathVariable String root,@RequestParam String units,@RequestParam String collateral,@RequestParam String taker){
+    @GetMapping("/{root}/quote") public ObjectNode quote(@PathVariable String root,@RequestParam String units,@RequestParam(required=false) String collateral,@RequestParam String taker){
         return action(()->orders.quote(root,units,collateral,taker));
     }
 }

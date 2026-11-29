@@ -17,6 +17,8 @@ public class DeploymentVerifier {
                     return new Result(false,false,block,"MISSING_CODE");
             }
             if (!BigInteger.valueOf(manifest.chainId()).equals(rpc.uintCall(core,"INITIAL_CHAIN_ID()",block))) return new Result(false,false,block,"WRONG_CORE_CHAIN");
+            if (manifest.data().path("borrowTermsVersion").asInt()==1 && !BigInteger.ONE.equals(rpc.uintCall(core,"BORROW_TERMS_VERSION()",block)))
+                return new Result(false,false,block,"WRONG_BORROW_TERMS_VERSION");
             for (String[] p : new String[][]{{"optionVault","OptionVault"},{"pat","AttestedPAT"},{"settlement","AwakeningSettlement"}})
                 if (!manifest.address(p[1]).equalsIgnoreCase(rpc.addressCall(core,p[0]+"()",block))) return new Result(false,false,block,"WRONG_LINK");
             for (String name : new String[]{"OptionVault","AwakeningSettlement"})

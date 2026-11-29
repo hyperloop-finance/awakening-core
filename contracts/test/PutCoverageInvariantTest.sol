@@ -87,6 +87,9 @@ contract PutCoverageInvariantTest is BaseTest {
     function _borrow(uint256 units, uint256 collateral) internal returns (Loan memory loan) {
         deal(address(loanToken), lender, UtilsLib.mulDivUp(units, TickLib.tickToPrice(MAX_TICK), WAD));
         deal(address(collateralToken1), borrower, collateral);
+        offer.group = bytes32(awakening.pendingNonce() + 1);
+        offer.maxUnits = units;
+        offer.maxCollateral = collateral;
 
         vm.prank(lender);
         bytes32 loanId = awakening.takeInit(offer, hex"", units, collateral, lender);

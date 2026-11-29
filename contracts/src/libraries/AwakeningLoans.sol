@@ -7,6 +7,7 @@ import {IOptionVault} from "../interfaces/IOptionVault.sol";
 import {IPAT, OptionTerms} from "../interfaces/IPAT.sol";
 import {IRatifier} from "../interfaces/IRatifier.sol";
 import {IEnterGate} from "../interfaces/IGate.sol";
+import {FullMath} from "./FullMath.sol";
 import {UtilsLib} from "./UtilsLib.sol";
 import {TickLib} from "./TickLib.sol";
 import {SafeTransferLib} from "./SafeTransferLib.sol";
@@ -37,13 +38,15 @@ contract AwakeningLoans {
         uint256 patTokenId;
     }
 
-    /// @dev Loan lifecycle storage, stored at slot 15 to mirror Awakening.sol's `_pendingTakes` .. `pendingNonce`.
+    /// @dev Loan lifecycle storage, stored at slot 15 to mirror Awakening.sol's `_pendingTakes` ..
+    /// `consumedCollateral`.
     struct LoanStorage {
         mapping(bytes32 => PendingTake) pendingTakes;
         mapping(bytes32 => Loan) loans;
         mapping(bytes32 => mapping(address => bytes32)) borrowerLoan;
         mapping(bytes32 => bytes32[]) marketLoanIds;
         uint256 pendingNonce;
+        mapping(address => mapping(bytes32 => uint256)) consumedCollateral;
     }
 
     /// STORAGE SLOTS (mirror of Awakening.sol) ///
@@ -151,6 +154,13 @@ contract AwakeningLoans {
     {
         require(taker == msg.sender || _isAuthorized(taker, msg.sender), IAwakening.TakerUnauthorized());
         require(collateral > 0, IAwakening.ZeroCollateral());
+        require(units > 0, IAwakening.ZeroUnits());
+        require(
+            offer.buy
+                ? offer.maxCollateral == 0
+                : offer.maxUnits > 0 && offer.maxAssets == 0 && offer.maxCollateral > 0,
+            IAwakening.InvalidOfferCaps()
+        );
         require(units <= type(uint128).max, UtilsLib.CastOverflow());
 
         bytes32 id = IAwakening(address(this)).touchMarket(offer.market);
@@ -162,7 +172,9 @@ contract AwakeningLoans {
         require(block.timestamp <= offer.expiry, IAwakening.OfferExpired());
         require(offer.maker != taker, IAwakening.SelfTake());
         require(_isAuthorized(offer.maker, offer.ratifier), IAwakening.RatifierUnauthorized());
-        require(IRatifier(offer.ratifier).isRatified(offer, ratifierData) == CALLBACK_SUCCESS, IAwakening.RatifierFail());
+        require(
+            IRatifier(offer.ratifier).isRatified(offer, ratifierData) == CALLBACK_SUCCESS, IAwakening.RatifierFail()
+        );
 
         uint256 offerPrice = TickLib.tickToPrice(offer.tick);
         uint256 timeToMaturity = UtilsLib.zeroFloorSub(offer.market.maturity, block.timestamp);
@@ -180,6 +192,19 @@ contract AwakeningLoans {
             newConsumed = _consumed(offer.maker, offer.group) + units;
             require(newConsumed <= offer.maxUnits, IAwakening.ConsumedUnits());
         }
+        if (!offer.buy) {
+            uint256 allocated = _loanStorage().consumedCollateral[offer.maker][offer.group];
+            require(allocated <= offer.maxCollateral, IAwakening.ConsumedCollateral());
+            // Divide the remaining signed budget across remaining units. Cancellation restores both
+            // budgets, so even non-LIFO refunds leave the final fill able to use the exact remainder.
+            // Positive units and newConsumed <= maxUnits guarantee a nonzero denominator.
+            uint256 expected =
+                FullMath.mulDivDown(units, offer.maxCollateral - allocated, offer.maxUnits - (newConsumed - units));
+            require(collateral == expected, IAwakening.InvalidCollateral());
+            allocated += collateral;
+            _loanStorage().consumedCollateral[offer.maker][offer.group] = allocated;
+            emit EventsLib.CollateralBudgetUpdated(offer.maker, offer.group, allocated);
+        }
         _setConsumed(offer.maker, offer.group, newConsumed);
 
         (address buyer, address seller) = offer.buy ? (offer.maker, taker) : (taker, offer.maker);
@@ -194,7 +219,7 @@ contract AwakeningLoans {
             IAwakening.SellerGatedFromIncreasingDebt()
         );
 
-        uint256 strike = units.mulDivUp(ORACLE_PRICE_SCALE, collateral);
+        uint256 strike = FullMath.mulDivUp(units, ORACLE_PRICE_SCALE, collateral);
         require(strike <= offer.market.maxStrike, IAwakening.StrikeExceedsMax());
 
         address vault = _optionVault();
@@ -251,7 +276,7 @@ contract AwakeningLoans {
         data.settlementFee = pending.settlementFee;
         data.maturity = pending.offer.market.maturity;
         data.loanToken = pending.offer.market.loanToken;
-        data.strike = data.units.mulDivUp(ORACLE_PRICE_SCALE, data.collateral);
+        data.strike = FullMath.mulDivUp(data.units, ORACLE_PRICE_SCALE, data.collateral);
         data.premium = premium;
 
         OptionTerms memory terms = OptionTerms({
@@ -314,7 +339,16 @@ contract AwakeningLoans {
 
         emit EventsLib.TakeCompleted(pendingId, data.premium, _pat(), data.patTokenId);
         emit EventsLib.LoanCreated(
-            pendingId, data.id, data.borrower, data.units, data.collateral, data.strike, data.premium, data.maturity, _pat(), data.patTokenId
+            pendingId,
+            data.id,
+            data.borrower,
+            data.units,
+            data.collateral,
+            data.strike,
+            data.premium,
+            data.maturity,
+            _pat(),
+            data.patTokenId
         );
 
         address vault = _optionVault();
@@ -337,6 +371,11 @@ contract AwakeningLoans {
         uint256 settlementFeeAmount = pending.settlementFee;
 
         delete _loanStorage().pendingTakes[pendingId];
+        if (!offer.buy) {
+            uint256 allocated = _loanStorage().consumedCollateral[offer.maker][offer.group] - collateral;
+            _loanStorage().consumedCollateral[offer.maker][offer.group] = allocated;
+            emit EventsLib.CollateralBudgetUpdated(offer.maker, offer.group, allocated);
+        }
 
         if (offer.maxAssets > 0) {
             uint256 consumedAmount = offer.buy ? escrowed : escrowed - settlementFeeAmount;
@@ -358,7 +397,9 @@ contract AwakeningLoans {
         Position storage _position = _position(id, borrower);
         _position.collateral[0] = UtilsLib.toUint128(uint256(_position.collateral[0]) - collateral);
         if (_position.collateral[0] == 0) _position.collateralBitmap = _position.collateralBitmap.clearBit(0);
-        SafeTransferLib.safeTransfer(IAwakening(address(this)).toMarket(id).collateralParams[0].token, receiver, collateral);
+        SafeTransferLib.safeTransfer(
+            IAwakening(address(this)).toMarket(id).collateralParams[0].token, receiver, collateral
+        );
     }
 
     function repayLoan(bytes32 loanId, uint256 units, address payer) external {

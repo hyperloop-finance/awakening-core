@@ -14,6 +14,14 @@ const configurations={
 };
 const network=process.argv[2],config=configurations[network];
 if(!config||process.argv[3]!=='--broadcast-testnet')throw Error('Usage: deploy-multichain.mjs NETWORK --broadcast-testnet');
+const release=process.argv[4];
+if(!release||!/^signed-collateral-[a-z0-9-]+$/.test(release))throw Error('Pass a unique signed-collateral-* release name.');
+const sourceCommit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+execFileSync('git',['diff','--exit-code','HEAD','--','contracts/src','contracts/script','contracts/foundry.toml'],{cwd:root,stdio:['ignore','ignore','pipe']});
+const remote=execFileSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8'}).trim().split(/\s/)[0];
+if(sourceCommit!==remote)throw Error('Deploy only the exact pushed main commit.');
+// Recompile every artifact from this verified source tree; never deploy a stale local build.
+execFileSync('forge',['build','--force'],{cwd:resolve(root,'contracts'),env:{...process.env,FOUNDRY_PROFILE:'multichain'},stdio:['ignore','pipe','pipe']});
 const keyDirectory=process.env.AWAKENING_KEYSTORE_DIR,passwordFile=process.env.AWAKENING_KEYSTORE_PASSWORD_FILE;
 if(!keyDirectory||!passwordFile)throw Error('Encrypted signer configuration required');
 const password=readFileSync(passwordFile,'utf8').trim();
@@ -26,8 +34,13 @@ const transport=http(config.rpc,{timeout:20000,retryCount:2});
 const client=createPublicClient({chain,transport,pollingInterval:500}),wallet=createWalletClient({account,chain,transport});
 if(await client.getChainId()!==config.id)throw Error('Wrong RPC network');
 if(await client.getBalance({address:account.address})<parseEther('0.002'))throw Error('Need at least 0.002 test ETH for deployment and acceptance');
-const output=resolve(root,`contracts/deployments/${network}-${config.id}.json`);
-const report=existsSync(output)?JSON.parse(readFileSync(output,'utf8')):{network,chainId:config.id,deploymentDate:new Date().toISOString().slice(0,10),sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),script:'contracts/script/deploy-multichain.mjs',compiler:'0.8.34',evmVersion:'cancun',optimizerRuns:800,viaIR:true,deployer:account.address,contracts:{},roles:{custodian:account.address,optionKeeper:account.address,feeSetter:account.address},transactions:[],markets:[],verification:{complete:false}};
+const canonical=resolve(root,`contracts/deployments/${network}-${config.id}.json`);
+const previous=JSON.parse(readFileSync(canonical,'utf8'));
+const releaseDir=resolve(root,'contracts/deployments/releases');mkdirSync(releaseDir,{recursive:true});
+const output=resolve(releaseDir,`${release}-${network}.json`);
+const reused=Object.fromEntries(['TestBTC','TestUSDC','TestUSDT','TestTesla','TestNVIDIA','TestOracle'].map(name=>[name,previous.contracts[name]]));
+const report=existsSync(output)?JSON.parse(readFileSync(output,'utf8')):{network,chainId:config.id,borrowTermsVersion:1,release,deploymentDate:new Date().toISOString().slice(0,10),sourceCommit,script:'contracts/script/deploy-multichain.mjs',compiler:'0.8.34',evmVersion:'cancun',optimizerRuns:800,viaIR:true,deployer:account.address,contracts:reused,roles:{custodian:account.address,optionKeeper:account.address,feeSetter:account.address},transactions:[],markets:[],verification:{complete:false}};
+if(report.sourceCommit!==sourceCommit)throw Error('Cannot resume a release built from another commit.');
 if(report.deployer.toLowerCase()!==account.address.toLowerCase()||report.chainId!==config.id)throw Error('Deployment report belongs to another signer/network');
 function save(){writeFileSync(output,JSON.stringify(report,null,2)+'\n');}
 function artifact(name){const a=JSON.parse(readFileSync(resolve(root,`contracts/out-multichain/${name}.sol/${name}.json`),'utf8'));return {...a,bytecode:a.bytecode.object.startsWith('0x')?a.bytecode.object:'0x'+a.bytecode.object};}
@@ -78,9 +91,13 @@ for(const {key,...meta}of tokenMetadata){
  faucet.tokens.push({...meta,address,claimAmount:'1000',claimTx:report.transactions.find(t=>t.action==='faucet '+key).hash});
 }
 if(Number(await read(core,'Awakening','INITIAL_CHAIN_ID'))!==config.id)throw Error('Core chain mismatch');
+if(Number(await read(core,'Awakening','BORROW_TERMS_VERSION'))!==1)throw Error('Missing signed collateral support');
 for(const[fn,address]of [['optionVault',vault],['pat',pat],['settlement',settlement],['optionKeeper',account.address],['feeSetter',account.address]])if((await read(core,'Awakening',fn)).toLowerCase()!==address.toLowerCase())throw Error('Wrong role/link '+fn);
 if((await read(pat,'AttestedPAT','CUSTODIAN')).toLowerCase()!==account.address.toLowerCase())throw Error('Wrong custodian');
 report.verification={complete:true,topLevelContractCodePresent:true,rolesAndContractLinksReadBack:true,explorerSourceVerificationCompleted:false,frontendBackendIntegrationCompleted:false,integrationProtection:'SIMULATED_TEST_PROTECTION'};save();
+const archive=resolve(releaseDir,`previous-${release}-${network}.json`);
+if(!existsSync(archive))writeFileSync(archive,JSON.stringify(previous,null,2)+'\n');
+writeFileSync(canonical,JSON.stringify(report,null,2)+'\n');
 const faucetPath=resolve(root,`contracts/deployments/faucet-${network}-${config.id}.json`);writeFileSync(faucetPath,JSON.stringify(faucet,null,2)+'\n');
 const resources=resolve(root,'backend/src/main/resources/contracts');mkdirSync(resources,{recursive:true});writeFileSync(resolve(resources,`${network}-${config.id}.json`),JSON.stringify(report,null,2)+'\n');
 console.log('DEPLOYMENT_COMPLETE',network,core);

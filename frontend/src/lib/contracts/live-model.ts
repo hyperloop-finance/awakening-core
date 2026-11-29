@@ -27,8 +27,9 @@ export function decodeSignedOrder(input:unknown):ChainOffer {
   const actual:ChainMarket={loanToken:addr(m.loanToken),collateralParams:cp.map(c=>({token:addr(record(c).token),oracle:addr(record(c).oracle)})),maturity:integer(m.maturity),maxStrike:integer(m.maxStrike),penaltyPct:integer(m.penaltyPct),enterGate:addr(m.enterGate)};
   const stringify=(x:unknown)=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v).toLowerCase();
   if(stringify(actual)!==stringify(expected))throw Error('Order market does not match trusted deployment');
-  const offer:ChainOffer={market:expected,buy:bool(o.buy),maker:addr(o.maker),start:integer(o.start),expiry:integer(o.expiry),tick:integer(o.tick),group:hex(o.group,32),callback:addr(o.callback),callbackData:hex(o.callbackData,0),receiverIfMakerIsSeller:addr(o.receiverIfMakerIsSeller),ratifier:addr(o.ratifier),reduceOnly:bool(o.reduceOnly),maxUnits:integer(o.maxUnits),maxAssets:integer(o.maxAssets)};
+  const offer:ChainOffer={market:expected,buy:bool(o.buy),maker:addr(o.maker),start:integer(o.start),expiry:integer(o.expiry),tick:integer(o.tick),group:hex(o.group,32),callback:addr(o.callback),callbackData:hex(o.callbackData,0),receiverIfMakerIsSeller:addr(o.receiverIfMakerIsSeller),ratifier:addr(o.ratifier),reduceOnly:bool(o.reduceOnly),maxUnits:integer(o.maxUnits),maxAssets:integer(o.maxAssets),maxCollateral:integer(o.maxCollateral)};
   if(offer.callback!==zeroAddress||offer.reduceOnly||offer.ratifier.toLowerCase()!==deployment.contracts.EcrecoverRatifier.toLowerCase()||offer.maxAssets!==0n||offer.maxUnits<=0n||offer.receiverIfMakerIsSeller.toLowerCase()!==offer.maker.toLowerCase())throw Error('Unsupported order permissions');
+  if(offer.maxUnits>=(1n<<128n)|| (offer.buy?offer.maxCollateral!==0n:offer.maxCollateral<=0n||offer.maxUnits*10n**36n>offer.maxCollateral*offer.market.maxStrike))throw Error('Unsupported signed collateral terms');
   if(hashOffer(offer).toLowerCase()!==hex(signed.root,32).toLowerCase())throw Error('Order root mismatch');
   hex(signed.signature,65);return offer;
 }

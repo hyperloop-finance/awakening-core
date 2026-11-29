@@ -97,6 +97,9 @@ contract SettlementTest is BaseTest {
     function _borrow(uint256 units, uint256 collateral) internal returns (bytes32 loanId) {
         deal(address(loanToken), lender, _buyerAssets(units));
         deal(address(collateralToken1), borrower, collateral);
+        offer.group = bytes32(awakening.pendingNonce() + 1);
+        offer.maxUnits = units;
+        offer.maxCollateral = collateral;
 
         vm.prank(lender);
         loanId = awakening.takeInit(offer, hex"", units, collateral, lender);

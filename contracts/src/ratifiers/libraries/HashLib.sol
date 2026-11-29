@@ -9,7 +9,7 @@ bytes32 constant COLLATERAL_PARAMS_TYPEHASH = 0x0c4f2c279b10d8346c4943fffb51f100
 /// @dev keccak256(bytes.concat(MARKET_TYPE, COLLATERAL_PARAMS_TYPE)).
 bytes32 constant MARKET_TYPEHASH = 0xd20ff88e618f8d7b28c077e547d16b643d52cecbf8c5377b6ed3efbb986b0dfc;
 /// @dev keccak256(bytes.concat(OFFER_TYPE, COLLATERAL_PARAMS_TYPE, MARKET_TYPE)).
-bytes32 constant OFFER_TYPEHASH = 0xfc56d4468f9f9c5f6d59c1a5c946e46df77cbdf82f78d16092ed2dcceba4fbf7;
+bytes32 constant OFFER_TYPEHASH = 0x8fbc4c46b9c3da06afdc1706954892f7b049318efbd0b7cac6da9cf1015cf84d;
 
 library HashLib {
     error LeafIndexOutOfRange();
@@ -21,28 +21,28 @@ library HashLib {
     /// @dev Reverts if height is greater than 20.
     function offerTreeTypeHash(uint256 height) internal pure returns (bytes32) {
         if (height <= 10) {
-            if (height == 0) return 0x221cca8da39c5f3292415508771fc00aa95c4b501266eeaed6e95d95db4e34ea;
-            if (height == 1) return 0x091a7d2bbbf3e132b02bb002bf26ad764a1df9bb08e085cd573f096ed3f42ac5;
-            if (height == 2) return 0xcb9bbfc6b325c48a8d93f0c1595f2ba4ec716835b82aa5ee2993d3b0aee3992d;
-            if (height == 3) return 0xaf25aab2f90cea305d7ea1dfce1ebab397c2e3e52a6f13d7f4bd9a049013c277;
-            if (height == 4) return 0x7bdaba57ea303e0f7b6efcb80557ea9317e5597f3ddbf12005b9cdd60adeb986;
-            if (height == 5) return 0xa7d3b1a94c401df0a97de7c135f61edffb385e14b90118fd30e11f9fd3b14c13;
-            if (height == 6) return 0xfb7dfeb2dee6becfb02a8ea0f853df6a0ddb4e6443b9ef02042a18fbc423eb07;
-            if (height == 7) return 0x52d67bc755c2d0a9a5aadb2eb1b8a75597c583617c47899bba9e6d6f87abfbd0;
-            if (height == 8) return 0x72e738ca024b687dedec7dcbe6304d64e3f58641354185d2183a65ecafb322c5;
-            if (height == 9) return 0xc1acc272de3a9db50ffb9922072c45e883a7257b47a3a2a502c3b76a7cc226f6;
-            return 0xb2c31a35f373a7377c6c822b703522eca6f183c260fb8d9cb1cd7eb3467c589f;
+            if (height == 0) return 0x1068581630ae17b8fd5f739868772d92f4f1fa9a9cfe4425fcf86facd33a66f5;
+            if (height == 1) return 0x74988d3cfd349686eeaa9d290426326e8effdd3a9c506a283e6ceec068de71b9;
+            if (height == 2) return 0x4a2e6e61768217a7f5eede6b05d4cfd8278ebda68fe876b8002ddee5badc9669;
+            if (height == 3) return 0xac61ea05ef7dd6296e87b30ca694c3fa6e7fdcedf837de558dc3707b751bf1f8;
+            if (height == 4) return 0xc212b823a0f49efd5923748992015c39f1c1746ece380ea1c7795bbe83d71620;
+            if (height == 5) return 0x4b4b7474b997a7eb11fe1ab5bfc951972e7c4caa2d129a8ccdf11903947aacb6;
+            if (height == 6) return 0xc6d0209fde5fd36c09582742587749bf87cb237a6bd979e5570ebc9e0cef1cdb;
+            if (height == 7) return 0xe0e844d1d742f889108488439d36aedf51d2dd1d0a8df150ed3bd7f033f5e605;
+            if (height == 8) return 0x77665ccbad80f4fb9f4893bab7c14b1f90ccf4ba616fa26e0264336497791194;
+            if (height == 9) return 0x0ae8495327cbe52e50d776293a533f250da42d903bcd51a3fed5ed42e163a798;
+            return 0x807f71b048d9ca4d36370c1771a42543b0b8b79b089adef4c55f1d5b34a6c9a0;
         } else {
-            if (height == 11) return 0xe69fc448ba7fbe5a4c4b7f0dcf3398502d8f8e280e9c4183468b3109bf226a19;
-            if (height == 12) return 0x12aa829ab18be623d01f5ab0e2f186d8027a59ad44ab5e108a71e6fd09c0179b;
-            if (height == 13) return 0x992c93835372c4f9f933ce4b0debeae437068c923141e2caa446d84240f7c4cd;
-            if (height == 14) return 0xc8ea7277af8900834471e78248baae9fcae200b40c04eb5dcb20bd8ea0190d5a;
-            if (height == 15) return 0x270af30e1094d52b7a448bb369e02073452e6b7717ca5eb42232d28e32e2377f;
-            if (height == 16) return 0x3042dfda0a0d5d6f57b18c71c8f50a3aec7553b4a3a3b8220813c831e699f6dc;
-            if (height == 17) return 0x309c51984975919224f39e55a90fd40703f49dc7f403c839270fa08b4cbca512;
-            if (height == 18) return 0xa22a12ee8abd0e1ef436d576d7e9953144217cc6682a59d1d64f26b0a3564e3e;
-            if (height == 19) return 0x1f89d2a6830ee3d2a1dd558f9914614a6d98948dfcf166a285a0fa764c5c88f7;
-            if (height == 20) return 0xfb95c6a49f9a0801511fc867554150f1c0de13e3e355354a8bb5b679305d22c5;
+            if (height == 11) return 0xc31141b0cf49be33e26e07e1be5c7828ec4dc00ceed93dc4fd7f5dfefcc6041e;
+            if (height == 12) return 0x79ab21ba27d3cf7e1ee0118ea57e386386acf1e9e2eee9c89dc82ce82f9afda2;
+            if (height == 13) return 0xfe089a831667d67c6bf0ab3f1994eceebb2e57aaba16e68ac0d9d5fcb078e9c6;
+            if (height == 14) return 0x3edc202e1d8a5dde598aa7ebfdbbfcf20b77d9eb1d573620e1af9a33ec30f25a;
+            if (height == 15) return 0x16ff400b58bf612b2e23bb03746a0bfebd4c61e5fdecba1f5357c7f749f070cb;
+            if (height == 16) return 0xa41118dbadfd33928cf9387419d65d86d047452f7223a6bd2a2e114adae650ef;
+            if (height == 17) return 0xdbbb06ff45e09fa75ec3d1eeb3d37a170883a3fcaa348f4859f7bcafb74b563f;
+            if (height == 18) return 0x914efe0ed832239cfe5cf43e7f07d00eea1e8c96c59df62b6a50d9a0adeb02eb;
+            if (height == 19) return 0xb84c4cb4d331d20cf6ba42ed14e923c4fe6b013eddd534d2763e610cc17ca8ed;
+            if (height == 20) return 0x5bf4ae1bd21a66eb26ead10157ee7e3eeac08a41f69c29c06a18799a25279460;
             revert TreeTooHigh();
         }
     }
@@ -123,7 +123,8 @@ library HashLib {
                 offer.ratifier,
                 offer.reduceOnly,
                 offer.maxUnits,
-                offer.maxAssets
+                offer.maxAssets,
+                offer.maxCollateral
             )
         );
     }

@@ -6,6 +6,7 @@ import {deployment} from '@/lib/contracts/selected-deployment';
 import {trustedMarket} from '@/lib/contracts/live-model';
 import {buildOrderOffer,type OrderDraft} from '@/lib/contracts/order-draft';
 import {tickToPrice} from '@/lib/contracts/offer-tree';
+import {BorrowOrderTicket} from './borrow-order-ticket';
 
 export function ChainOrderTicket({markets,disabled,busy,onPlace}:{
   markets:ChainMarketRow[];disabled:boolean;busy:boolean;onPlace:(draft:OrderDraft)=>void;
@@ -21,6 +22,7 @@ export function ChainOrderTicket({markets,disabled,busy,onPlace}:{
   const validTick=/^\d{1,4}$/.test(tick)&&BigInt(tick)<=5820n;
   const price=validTick?formatUnits(tickToPrice(BigInt(tick)),18):'—';
   const timestamp=(value:bigint)=>new Date(Number(value)*1000).toISOString().replace('T',' ').replace('.000Z',' UTC');
+  if(side==='BORROW')return <BorrowOrderTicket markets={markets} disabled={disabled} busy={busy} onLend={()=>setSide('LEND')} onPlace={onPlace}/>;
   return <div className="aw-order-editor"><form className="aw-ticket" onSubmit={event=>{
     event.preventDefault();setError('');
     if(!row)return;
@@ -30,7 +32,7 @@ export function ChainOrderTicket({markets,disabled,busy,onPlace}:{
   }}><h2>Place an order</h2>
     <div className="aw-tabs">{(['BORROW','LEND'] as const).map(value=><button key={value} type="button" aria-pressed={side===value} disabled={busy} onClick={()=>{setSide(value);setError('');}}>{value==='BORROW'?'Borrow':'Lend'}</button>)}</div>
     <label>Market<select value={row?.id??''} disabled={busy} onChange={event=>{setSelected(event.target.value);setError('');}}>{active.map(m=><option key={m.id} value={m.id}>{m.label} · {new Date(Number(m.market.maturity)*1000).toISOString().slice(0,10)}</option>)}</select></label>
-    <label>{side==='BORROW'?'Maximum debt at maturity':'Maximum credit at maturity'}<span className="aw-input"><input inputMode="decimal" required value={units} disabled={busy} onChange={event=>setUnits(event.target.value)}/><span>USDC</span></span><small>Signed as maxUnits. This is the face value due at maturity.</small></label>
+    <label>Maximum credit at maturity<span className="aw-input"><input inputMode="decimal" required value={units} disabled={busy} onChange={event=>setUnits(event.target.value)}/><span>USDC</span></span><small>Signed as maxUnits. This is the face value due at maturity.</small></label>
     <label>Price tick<span className="aw-input"><input inputMode="numeric" required value={tick} disabled={busy} onChange={event=>setTick(event.target.value)}/><span>tick</span></span><small>0–5820 · multiples of {row?.tickSpacing??'—'}. Signed exactly as entered.</small></label>
     <div className="aw-terms"><span>Contract unit price</span><strong>{price} USDC</strong></div>
     <label>Order validity<span className="aw-input"><input inputMode="numeric" required value={validityMinutes} disabled={busy} onChange={event=>setValidity(event.target.value)}/><span>minutes</span></span><small>Starts at the latest block time. Expiry is capped before market maturity.</small></label>

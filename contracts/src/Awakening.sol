@@ -149,7 +149,10 @@ contract Awakening is IAwakening {
     mapping(bytes32 loanId => Loan) internal _loans;
     mapping(bytes32 id => mapping(address borrower => bytes32 loanId)) internal _borrowerLoan;
     mapping(bytes32 id => bytes32[]) internal _marketLoanIds;
+    uint256 public constant BORROW_TERMS_VERSION = 1;
     uint256 public pendingNonce;
+    /// @dev Aggregate pending/completed borrower-maker allocation; only cancelled takes restore this budget.
+    mapping(address maker => mapping(bytes32 group => uint256)) public consumedCollateral;
 
     /// CONSTRUCTOR ///
 
@@ -321,6 +324,7 @@ contract Awakening is IAwakening {
         bytes memory takerCallbackData
     ) external returns (uint256, uint256) {
         require(taker == msg.sender || isAuthorized[taker][msg.sender], TakerUnauthorized());
+        require(offer.maxCollateral == 0, InvalidOfferCaps());
         bytes32 id = touchMarket(offer.market);
         MarketState storage _marketState = marketState[id];
         require((offer.maxAssets == 0) != (offer.maxUnits == 0), InvalidOfferCaps());

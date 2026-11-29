@@ -29,6 +29,14 @@ public class OfferTreeVerifier {
         require(root.equalsIgnoreCase(submission.path("root").asText()),"Offer root mismatch");
         BigInteger units=new BigInteger(o.path("maxUnits").asText()),assets=new BigInteger(o.path("maxAssets").asText());
         require(units.signum()>0 && units.bitLength()<=128 && assets.signum()==0,"Only positive unit-capped orders supported");
+        BigInteger collateral=new BigInteger(o.path("maxCollateral").asText());
+        if(o.path("buy").asBoolean()) {
+            require(collateral.signum()==0,"Lender collateral cap must be zero");
+        } else {
+            require(collateral.signum()>0,"Borrower collateral cap must be positive");
+            BigInteger maxStrike=new BigInteger(o.path("market").path("maxStrike").asText());
+            require(units.multiply(BigInteger.TEN.pow(36)).compareTo(collateral.multiply(maxStrike))<=0,"Signed collateral is insufficient");
+        }
         BigInteger tick=new BigInteger(o.path("tick").asText());
         require(tick.signum()>=0 && tick.compareTo(BigInteger.valueOf(5820))<=0,"Invalid tick");
         if(rpc.chainId()!=manifest.chainId())throw new IllegalStateException("Wrong RPC chain");

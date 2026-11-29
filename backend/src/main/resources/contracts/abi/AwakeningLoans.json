@@ -257,6 +257,11 @@
             "name": "maxAssets",
             "type": "uint256",
             "internalType": "uint256"
+          },
+          {
+            "name": "maxCollateral",
+            "type": "uint256",
+            "internalType": "uint256"
           }
         ]
       },
@@ -289,6 +294,31 @@
       }
     ],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "event",
+    "name": "CollateralBudgetUpdated",
+    "inputs": [
+      {
+        "name": "maker",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "group",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "consumedCollateral",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
   },
   {
     "type": "event",
@@ -625,7 +655,17 @@
   },
   {
     "type": "error",
+    "name": "ConsumedCollateral",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "ConsumedUnits",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidCollateral",
     "inputs": []
   },
   {
@@ -646,6 +686,11 @@
   {
     "type": "error",
     "name": "LoanNotFullyRepaid",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MulDivOverflow",
     "inputs": []
   },
   {
@@ -771,6 +816,11 @@
   {
     "type": "error",
     "name": "ZeroPat",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ZeroUnits",
     "inputs": []
   }
 ]

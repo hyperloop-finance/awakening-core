@@ -25,32 +25,52 @@ public class ChainOrderService {
         var result=json.createObjectNode().put("chainId",manifest.chainId()).put("dataSource","SIGNED_ORDER_RELAY");var data=result.putArray("orders");
         for(var row:repo.orders()) {
             JsonNode order=parse((String)row.get("payload"));
-            if(maker==null || maker.equalsIgnoreCase(order.path("offer").path("maker").asText())) data.add(order);
+            if(compatible(order) && (maker==null || maker.equalsIgnoreCase(order.path("offer").path("maker").asText()))) data.add(order);
             if(data.size()>=100)break;
         }
         // Stored signatures are not assertions of current executability. quote() rechecks chain state.
         return result;
     }
     private JsonNode parse(String value) {
-        try {return json.readTree(value);}catch(Exception e){throw new IllegalStateException("Invalid stored order",e);}
+        try {return json.readTree(value);}catch(Exception e){return json.nullNode();}
+    }
+    private boolean compatible(JsonNode order) {
+        if(order==null || !order.isObject() || order.path("chainId").asLong()!=manifest.chainId()
+            || !manifest.address("Awakening").equalsIgnoreCase(order.path("awakeningAddress").asText())
+            || !manifest.address("EcrecoverRatifier").equalsIgnoreCase(order.path("offer").path("ratifier").asText()))return false;
+        try { OfferCodec.offer(order.path("offer"));return true; }
+        catch(IllegalArgumentException e){return false;}
     }
     private BigInteger call(String target,String signature,String arguments,long block) {
         return ChainGateway.integer(rpc.call(target,ChainProjectionService.selector(signature)+arguments,block));
     }
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalArgumentException(reason);}
     public ObjectNode quote(String root,String unitsValue,String collateralValue,String taker) {
-        OfferCodec.address(taker);OfferCodec.uint(unitsValue);OfferCodec.uint(collateralValue);
-        BigInteger units=new BigInteger(unitsValue),collateral=new BigInteger(collateralValue);
-        require(units.signum()>0&&units.bitLength()<=128&&collateral.signum()>0,"Invalid take amount");
+        OfferCodec.address(taker);OfferCodec.uint(unitsValue);
+        if(collateralValue!=null)OfferCodec.uint(collateralValue);
+        BigInteger units=new BigInteger(unitsValue),collateral=collateralValue==null?null:new BigInteger(collateralValue);
+        require(units.signum()>0&&units.bitLength()<=128,"Invalid take amount");
         var stored=repo.orders().stream().filter(row->root.equalsIgnoreCase((String)row.get("id"))).findFirst()
             .orElseThrow(()->new IllegalArgumentException("Order not found"));
+        JsonNode payload=parse((String)stored.get("payload"));
+        require(compatible(payload),"Order belongs to an unsupported deployment or schema");
         long block=rpc.blockNumber();
-        ObjectNode order=verifier.verify(parse((String)stored.get("payload")),block);
+        ObjectNode order=verifier.verify(payload,block);
         JsonNode o=order.path("offer"),m=o.path("market");
         String maker=o.path("maker").asText(),core=manifest.address("Awakening"),id=order.path("marketId").asText();
         require(!maker.equalsIgnoreCase(taker),"Cannot take your own order");
         BigInteger consumed=call(core,"consumed(address,bytes32)",OfferCodec.address(maker)+OfferCodec.bytes32(o.path("group").asText()),block);
         require(consumed.add(units).compareTo(new BigInteger(o.path("maxUnits").asText()))<=0,"Order amount already consumed");
+        if(!o.path("buy").asBoolean()) {
+            BigInteger cap=new BigInteger(o.path("maxCollateral").asText()),maxUnits=new BigInteger(o.path("maxUnits").asText());
+            BigInteger usedCollateral=call(core,"consumedCollateral(address,bytes32)",OfferCodec.address(maker)+OfferCodec.bytes32(o.path("group").asText()),block);
+            require(usedCollateral.compareTo(cap)<=0,"Signed collateral cap already consumed");
+            // Allocate the remaining budget so cancelling earlier rounded fills cannot strand later capacity.
+            BigInteger exact=units.multiply(cap.subtract(usedCollateral)).divide(maxUnits.subtract(consumed));
+            require(collateral==null || collateral.equals(exact),"Collateral does not match signed borrower terms");
+            collateral=exact;
+        }
+        require(collateral!=null && collateral.signum()>0,"Positive collateral is required");
         BigInteger maxStrike=new BigInteger(m.path("maxStrike").asText());
         require(units.multiply(BigInteger.TEN.pow(36)).compareTo(collateral.multiply(maxStrike))<=0,"Insufficient collateral");
         int tick=new BigInteger(o.path("tick").asText()).intValueExact();
@@ -73,7 +93,7 @@ public class ChainOrderService {
         BigInteger allowance=call(makerToken,"allowance(address,address)",OfferCodec.address(maker)+OfferCodec.address(core),block);
         require(balance.compareTo(needed)>=0&&allowance.compareTo(needed)>=0,"Maker balance or approval is insufficient");
         var result=json.createObjectNode().put("chainId",manifest.chainId()).put("dataSource",manifest.dataSource()).put("observedBlock",block)
-            .put("taker",taker).put("units",unitsValue).put("collateral",collateralValue).put("buyerAssets",buyerAssets.toString())
+            .put("taker",taker).put("units",unitsValue).put("collateral",collateral.toString()).put("buyerAssets",buyerAssets.toString())
             .put("sellerAssetsBeforeProtection",sellerAssets.toString()).put("settlementFee",buyerAssets.subtract(sellerAssets).toString())
             .put("price",price.toString()).put("expiresAt",Long.toString(Math.min(now+30,new BigInteger(o.path("expiry").asText()).longValueExact())))
             .put("protectionSource","SIMULATED_TEST_PROTECTION");

@@ -44,6 +44,19 @@ class OfferTreeVerifierTest {
         expired.put("root",OfferCodec.hashOffer(expired.path("offer")));
         assertThrows(IllegalArgumentException.class,()->verifier.verify(expired,100));
     }
+    @Test void enforcesCollateralCapDirectionAndStrike() throws Exception {
+        var verifier=new OfferTreeVerifier(rpc,manifest);
+        for(String[] values: new String[][]{{"true","1"},{"false","0"},{"false","1"}}) {
+            var body=submission();
+            ((ObjectNode)body.path("offer")).put("buy",Boolean.parseBoolean(values[0])).put("maxCollateral",values[1]);
+            body.put("root",OfferCodec.hashOffer(body.path("offer")));chain(body);
+            assertThrows(IllegalArgumentException.class,()->verifier.verify(body,100));
+        }
+        var valid=submission();
+        ((ObjectNode)valid.path("offer")).put("buy",false).put("maxCollateral","2500000");
+        valid.put("root",OfferCodec.hashOffer(valid.path("offer")));chain(valid);
+        assertEquals(valid.path("root"),verifier.verify(valid,100).path("root"));
+    }
     @Test void canceledRootCannotBeAcceptedEvenWithAValidStoredSignature() throws Exception {
         var body=submission();chain(body);
         when(rpc.call(eq(manifest.address("EcrecoverRatifier")),anyString(),eq(100L))).thenThrow(new IllegalStateException("execution reverted"));

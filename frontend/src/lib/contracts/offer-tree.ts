@@ -8,7 +8,7 @@ export type ChainMarket = {
 export type ChainOffer = {
   market:ChainMarket; buy:boolean; maker:Address; start:bigint; expiry:bigint; tick:bigint;
   group:Hex; callback:Address; callbackData:Hex; receiverIfMakerIsSeller:Address;
-  ratifier:Address; reduceOnly:boolean; maxUnits:bigint; maxAssets:bigint;
+  ratifier:Address; reduceOnly:boolean; maxUnits:bigint; maxAssets:bigint; maxCollateral:bigint;
 };
 export const offerTypes={
   CollateralParams:[{name:'token',type:'address'},{name:'oracle',type:'address'}],
@@ -18,7 +18,7 @@ export const offerTypes={
     {name:'start',type:'uint256'},{name:'expiry',type:'uint256'},{name:'tick',type:'uint256'},
     {name:'group',type:'bytes32'},{name:'callback',type:'address'},{name:'callbackData',type:'bytes'},
     {name:'receiverIfMakerIsSeller',type:'address'},{name:'ratifier',type:'address'},{name:'reduceOnly',type:'bool'},
-    {name:'maxUnits',type:'uint256'},{name:'maxAssets',type:'uint256'}],
+    {name:'maxUnits',type:'uint256'},{name:'maxAssets',type:'uint256'},{name:'maxCollateral',type:'uint256'}],
   OfferTree:[{name:'offerTree',type:'Offer'}],
 } as const;
 export function hashOffer(offer:ChainOffer):Hex {

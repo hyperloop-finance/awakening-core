@@ -19,5 +19,5 @@ export const chainApi={
   account:(wallet:string,signal?:AbortSignal)=>request<ChainAccount>(`/accounts/${encodeURIComponent(wallet)}`,{signal}),
   orders:(maker?:string,signal?:AbortSignal)=>request<{chainId:number;orders:SignedChainOrder[]}>(`/orders${maker?`?maker=${encodeURIComponent(maker)}`:''}`,{signal}),
   create:(body:unknown)=>request<SignedChainOrder>('/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body,(_,v)=>typeof v==='bigint'?v.toString():v)}),
-  quote:(root:Hex,units:bigint,collateral:bigint,taker:string)=>request<ChainQuote>(`/orders/${root}/quote?${new URLSearchParams({units:units.toString(),collateral:collateral.toString(),taker})}`),
+  quote:(root:Hex,units:bigint,collateral:bigint|undefined,taker:string)=>request<ChainQuote>(`/orders/${root}/quote?${new URLSearchParams({units:units.toString(),...(collateral===undefined?{}:{collateral:collateral.toString()}),taker})}`),
 };

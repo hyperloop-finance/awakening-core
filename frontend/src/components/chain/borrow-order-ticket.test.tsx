@@ -1,0 +1,30 @@
+import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {beforeEach,afterEach,expect,it,vi} from 'vitest';
+import {BorrowOrderTicket} from './borrow-order-ticket';
+import {deployment} from '@/lib/contracts/selected-deployment';
+import {readBorrowReference} from '@/lib/contracts/borrow-preview';
+vi.mock('@/lib/contracts/borrow-preview',async original=>({...await original<typeof import('@/lib/contracts/borrow-preview')>(),readBorrowReference:vi.fn()}));
+const markets=[{...deployment.markets[0],totalUnits:'0',withdrawable:'0',tickSpacing:'4'}];
+beforeEach(()=>{vi.spyOn(Date,'now').mockReturnValue(Date.parse('2026-11-15T12:00:00Z'));vi.mocked(readBorrowReference).mockResolvedValue(50000n*10n**34n);});
+afterEach(()=>vi.restoreAllMocks());
+it('puts market first and calculates a read-only USDC amount from collateral and LTV',async()=>{
+  const onPlace=vi.fn();
+  render(<BorrowOrderTicket markets={markets} disabled={false} busy={false} onLend={vi.fn()} onPlace={onPlace}/>);
+  expect(screen.getAllByRole('combobox')[0]).toHaveAccessibleName(/^Market/);
+  fireEvent.change(screen.getByRole('textbox',{name:/Loan-to-value/}),{target:{value:'70'}});
+  await waitFor(()=>expect(screen.getAllByText(/35,000/).length).toBeGreaterThan(0));
+  fireEvent.change(screen.getByRole('textbox',{name:/Loan-to-value/}),{target:{value:'50'}});
+  expect(screen.getAllByText(/25,000/).length).toBeGreaterThan(0);
+  expect(screen.queryByRole('textbox',{name:/USDC/})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Review order'}));
+  expect(onPlace).toHaveBeenCalledWith(expect.objectContaining({side:'BORROW',collateral:'1',ltv:'50',apr:'5.5',validityMinutes:'60'}));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:/sign order/i})).not.toBeInTheDocument();
+});
+it('blocks a preview when price lookup fails without inventing a reference',async()=>{
+  vi.mocked(readBorrowReference).mockRejectedValue(Error('offline'));
+  const onPlace=vi.fn();
+  render(<BorrowOrderTicket markets={markets} disabled={false} busy={false} onLend={vi.fn()} onPlace={onPlace}/>);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Price unavailable');
+  expect(screen.getByRole('button',{name:'Review order'})).toBeDisabled();
+});

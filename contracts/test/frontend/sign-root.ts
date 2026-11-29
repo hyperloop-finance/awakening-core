@@ -33,6 +33,8 @@ function buildTypes(height: number) {
       { name: "loanToken", type: "address" },
       { name: "collateralParams", type: "CollateralParams[]" },
       { name: "maturity", type: "uint256" },
+      { name: "maxStrike", type: "uint256" },
+      { name: "penaltyPct", type: "uint256" },
       { name: "enterGate", type: "address" },
     ],
     Offer: [
@@ -50,6 +52,7 @@ function buildTypes(height: number) {
       { name: "reduceOnly", type: "bool" },
       { name: "maxUnits", type: "uint256" },
       { name: "maxAssets", type: "uint256" },
+      { name: "maxCollateral", type: "uint256" },
     ],
   };
 }
@@ -60,6 +63,8 @@ function defaultOffer(number: string) {
       loanToken: "0x" + number.repeat(40),
       collateralParams: [{token: ZERO_ADDR, oracle: ZERO_ADDR}],
       maturity: "0",
+      maxStrike: "0",
+      penaltyPct: "0",
       enterGate: ZERO_ADDR,
     },
     buy: false,
@@ -75,6 +80,7 @@ function defaultOffer(number: string) {
     reduceOnly: false,
     maxUnits: "0",
     maxAssets: "0",
+    maxCollateral: "0",
   };
 }
 

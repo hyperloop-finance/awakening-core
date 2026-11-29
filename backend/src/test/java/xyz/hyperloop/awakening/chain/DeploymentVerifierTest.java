@@ -34,6 +34,15 @@ class DeploymentVerifierTest {
         valid(); when(rpc.addressCall(manifest.address("OptionVault"), "AWAKENING()", 134430000L)).thenReturn("0x" + "0".repeat(40));
         assertFalse(new DeploymentVerifier(rpc, manifest).verify().coreVerified());
     }
+    @Test void requiresAdvertisedSignedCollateralVersion() {
+        valid();
+        var data=(com.fasterxml.jackson.databind.node.ObjectNode)manifest.data().deepCopy();data.put("borrowTermsVersion",1);
+        var current=new DeploymentManifest(data);
+        when(rpc.uintCall(manifest.address("Awakening"),"BORROW_TERMS_VERSION()",134430000L)).thenReturn(BigInteger.ZERO);
+        assertEquals("WRONG_BORROW_TERMS_VERSION",new DeploymentVerifier(rpc,current).verify().reason());
+        when(rpc.uintCall(manifest.address("Awakening"),"BORROW_TERMS_VERSION()",134430000L)).thenReturn(BigInteger.ONE);
+        assertTrue(new DeploymentVerifier(rpc,current).verify().coreVerified());
+    }
     @Test void timeoutIsUnavailableNotMockSuccess() {
         when(rpc.chainId()).thenThrow(new IllegalStateException("RPC timeout"));
         var state = new DeploymentVerifier(rpc, manifest).verify();

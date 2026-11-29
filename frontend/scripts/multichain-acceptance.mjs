@@ -35,7 +35,7 @@ if(mode==='--check'){console.log(JSON.stringify({network,chainId:config.id,awake
 const offerTypes={
  CollateralParams:[{name:'token',type:'address'},{name:'oracle',type:'address'}],
  Market:[{name:'loanToken',type:'address'},{name:'collateralParams',type:'CollateralParams[]'},{name:'maturity',type:'uint256'},{name:'maxStrike',type:'uint256'},{name:'penaltyPct',type:'uint256'},{name:'enterGate',type:'address'}],
- Offer:[{name:'market',type:'Market'},{name:'buy',type:'bool'},{name:'maker',type:'address'},{name:'start',type:'uint256'},{name:'expiry',type:'uint256'},{name:'tick',type:'uint256'},{name:'group',type:'bytes32'},{name:'callback',type:'address'},{name:'callbackData',type:'bytes'},{name:'receiverIfMakerIsSeller',type:'address'},{name:'ratifier',type:'address'},{name:'reduceOnly',type:'bool'},{name:'maxUnits',type:'uint256'},{name:'maxAssets',type:'uint256'}],
+ Offer:[{name:'market',type:'Market'},{name:'buy',type:'bool'},{name:'maker',type:'address'},{name:'start',type:'uint256'},{name:'expiry',type:'uint256'},{name:'tick',type:'uint256'},{name:'group',type:'bytes32'},{name:'callback',type:'address'},{name:'callbackData',type:'bytes'},{name:'receiverIfMakerIsSeller',type:'address'},{name:'ratifier',type:'address'},{name:'reduceOnly',type:'bool'},{name:'maxUnits',type:'uint256'},{name:'maxAssets',type:'uint256'},{name:'maxCollateral',type:'uint256'}],
  OfferTree:[{name:'offerTree',type:'Offer'}],
 };
 function hashOffer(offer){return hashStruct({data:offer,primaryType:'Offer',types:offerTypes});}
@@ -81,7 +81,7 @@ const normalMarket=deployment.markets.find(m=>m.purpose==='normal')??deployment.
 const market=marketOf(normalMarket.market),marketId=normalMarket.id,units=100000000n,collateral=250000n;
 async function signedOffer(m,buy,maker){
   const now=(await client.getBlock()).timestamp;
-  const offer={market:m,buy,maker:maker.address,start:now-30n,expiry:now+3600n<m.maturity?now+3600n:m.maturity-1n,tick:4000n,group:toHex(crypto.getRandomValues(new Uint8Array(32))),callback:zeroAddress,callbackData:'0x',receiverIfMakerIsSeller:maker.address,ratifier:addresses.EcrecoverRatifier,reduceOnly:false,maxUnits:units,maxAssets:0n};
+  const offer={market:m,buy,maker:maker.address,start:now-30n,expiry:now+3600n<m.maturity?now+3600n:m.maturity-1n,tick:4000n,group:toHex(crypto.getRandomValues(new Uint8Array(32))),callback:zeroAddress,callbackData:'0x',receiverIfMakerIsSeller:maker.address,ratifier:addresses.EcrecoverRatifier,reduceOnly:false,maxUnits:units,maxAssets:0n,maxCollateral:buy?0n:collateral};
   const signature=await maker.signTypedData(offerTypedData(offer));return {offer,signature,root:hashOffer(offer),data:ratifierData(offer,signature)};
 }
 function pendingId(receipt){
@@ -145,6 +145,32 @@ try {
   const cancelOrder=await signedOffer(market,true,lender);
   const cancelledId=pendingId(await tx(borrower,core,awakeningAbi,'takeInit',[cancelOrder.offer,cancelOrder.data,units,collateral,borrower.address]));
   await tx(operator,core,awakeningAbi,'cancelTake',[cancelledId],'Refund pending escrow');
+  // Borrower maker: relay derives collateral, signatures bind it, partial fills share one budget.
+  await tx(borrower,core,awakeningAbi,'setIsAuthorized',[addresses.EcrecoverRatifier,true,borrower.address]);
+  await tx(borrower,addresses.TestBTC,testTokenAbi,'approve',[core,collateral]);
+  await tx(lender,addresses.TestUSDC,testTokenAbi,'approve',[core,units]);
+  const protectedOrder=await signedOffer(market,false,borrower);
+  await request('/orders',{chainId:config.id,awakeningAddress:core,offer:protectedOrder.offer,signature:protectedOrder.signature,root:protectedOrder.root});
+  const half=units/2n;
+  const protectedQuote=await request(`/orders/${protectedOrder.root}/quote?units=${half}&taker=${lender.address}`);
+  check(BigInt(protectedQuote.collateral)===collateral/2n,'Relay derives signed proportional collateral');
+  await client.simulateContract({account:lender,address:core,abi:awakeningAbi,functionName:'takeInit',args:[protectedOrder.offer,protectedOrder.data,half,collateral/2n,lender.address]});
+  for(const [offer,locked,label]of [
+    [protectedOrder.offer,collateral/2n+1n,'Reject caller increasing collateral'],
+    [{...protectedOrder.offer,maxCollateral:collateral+2n},collateral/2n+1n,'Reject tampered signed collateral cap'],
+  ]){
+    let rejected=false;
+    try{await client.simulateContract({account:lender,address:core,abi:awakeningAbi,functionName:'takeInit',args:[offer,protectedOrder.data,half,locked,lender.address]});}
+    catch(error){rejected=Boolean(error.walk?.(cause=>cause.name==='ContractFunctionRevertedError'));}
+    check(rejected,label);
+  }
+  const firstHalf=pendingId(await tx(lender,core,awakeningAbi,'takeInit',[protectedOrder.offer,protectedOrder.data,half,collateral/2n,lender.address],'Protected borrower order first half'));
+  const secondQuote=await request(`/orders/${protectedOrder.root}/quote?units=${half}&taker=${lender.address}`);
+  const secondHalf=pendingId(await tx(lender,core,awakeningAbi,'takeInit',[protectedOrder.offer,protectedOrder.data,half,BigInt(secondQuote.collateral),lender.address],'Protected borrower order second half'));
+  check(await read(core,awakeningAbi,'consumedCollateral',[borrower.address,protectedOrder.offer.group])===collateral,'Split fills consume exactly signed collateral');
+  await tx(operator,core,awakeningAbi,'cancelTake',[firstHalf],'Refund protected first half');
+  await tx(operator,core,awakeningAbi,'cancelTake',[secondHalf],'Refund protected second half');
+  check(await read(core,awakeningAbi,'consumedCollateral',[borrower.address,protectedOrder.offer.group])===0n,'Cancellation restores collateral budget');
   // A fresh, short market uses the same test assets/oracle; no new core contracts.
   const shortMarket={...market,maturity:(await client.getBlock()).timestamp+60n};
   await tx(operator,core,awakeningAbi,'touchMarket',[shortMarket],'Create short-maturity acceptance market');

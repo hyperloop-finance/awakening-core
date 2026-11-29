@@ -6,11 +6,11 @@ import { decodeAbiParameters, parseAbiParameters, zeroAddress } from 'viem';
 const address=(n:string)=>`0x${n.padStart(40,'0')}` as `0x${string}`;
 export const vector:ChainOffer={
   market:{loanToken:address('11'),collateralParams:[{token:address('22'),oracle:address('33')}],maturity:1793534400n,maxStrike:400n*10n**36n,penaltyPct:5n*10n**16n,enterGate:zeroAddress},
-  buy:true,maker:address('44'),start:1790900000n,expiry:1791000000n,tick:4000n,group:`0x${'1'.padStart(64,'0')}`,callback:zeroAddress,callbackData:'0x',receiverIfMakerIsSeller:address('44'),ratifier:address('55'),reduceOnly:false,maxUnits:1000000000n,maxAssets:0n,
+  buy:true,maker:address('44'),start:1790900000n,expiry:1791000000n,tick:4000n,group:`0x${'1'.padStart(64,'0')}`,callback:zeroAddress,callbackData:'0x',receiverIfMakerIsSeller:address('44'),ratifier:address('55'),reduceOnly:false,maxUnits:1000000000n,maxAssets:0n,maxCollateral:0n,
 };
 describe('contract-compatible OfferTree',()=>{
   it('matches the Solidity HashLib fixture including strike and penalty',()=>{
-    expect(hashOffer(vector)).toBe('0xba59009c7191768c5729d78dfcee90a25d9c5cdc7c93aa3d1e71a114b21964cd');
+    expect(hashOffer(vector)).toBe('0x4d45dd5da20cc9bf4c73218c60b81a96f9ce6fa95bdcea2e7faaca1c044daefc');
     expect(hashOffer({...vector,tick:4001n})).not.toBe(hashOffer(vector));
     const typed=offerTypedData(vector);
     expect(typed.domain).toEqual({chainId:ACTIVE_CHAIN_ID,verifyingContract:address('55')});
