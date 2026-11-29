@@ -10,7 +10,7 @@
       "marketEnabled": true,
       "address": "0xc1790b5495549bff3e4cce51970668ba6061666a",
       "claimAmount": "1000",
-      "claimTx": "0x03f29fcba52a32c46944a33e4b65a6601154de1b70437987b05120b7a9311d44"
+      "claimTx": "0x842b59538380ef72aa3985a79264f8424bab314b3d6b3a54bee3c29235e4f3d8"
     },
     {
       "symbol": "USDC",
@@ -21,7 +21,7 @@
       "marketEnabled": true,
       "address": "0xa3d01377cd4f3de0ae5fa51b06aba09bfd2c463c",
       "claimAmount": "1000",
-      "claimTx": "0x6819e92275eb1e37e69802685897b1a4d943680315f0561473d72cf0bf105ba9"
+      "claimTx": "0x7b16c2fd985ac34b6f0365f30bf1417746426f6c724be51e367dff7490d774cf"
     },
     {
       "symbol": "USDT",
@@ -32,7 +32,7 @@
       "marketEnabled": false,
       "address": "0x16efe1e261576fa05268c8fff74985df50d8f868",
       "claimAmount": "1000",
-      "claimTx": "0xaaceba1cdeba156857c9c46e768ffe782d24b047eeecbb82d03672685ee19594"
+      "claimTx": "0xaf8ef43881294a2f47a0306a8b7e465946ccaea35b851e05fc2ac946e9b85ddb"
     },
     {
       "symbol": "bTesla",
@@ -43,7 +43,7 @@
       "marketEnabled": false,
       "address": "0x6fbcb9d30c4542fadda839c62def5957fed68927",
       "claimAmount": "1000",
-      "claimTx": "0xc22cad8252913bcd353d72a0f693e757727e729b3148226e899bb8d2d75bd2ea"
+      "claimTx": "0xb90771b19b3597fbb462dcb9ae1cccf2cbe33437b5d00e561018322520469519"
     },
     {
       "symbol": "bNVIDIA",
@@ -54,7 +54,7 @@
       "marketEnabled": false,
       "address": "0xdf7f0a6b6c791e966d8b79b492fb652271503333",
       "claimAmount": "1000",
-      "claimTx": "0xdded2a5e2d4e3cad1cf7d617cce68073129b1159bb7e56b72ba64d7a6aa1aa78"
+      "claimTx": "0x52e5c90ea8cbd7e9c1f625df531e3b3c6eed0c9fb6a2e11dfe57d6610e9ec25b"
     }
   ]
 }
