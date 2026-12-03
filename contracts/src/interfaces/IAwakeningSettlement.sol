@@ -23,6 +23,9 @@ interface IAwakeningSettlement {
     /// @dev Borrower repays principal and reclaims collateral, only during the repayment window.
     function repay(bytes32 id, uint256 units) external;
 
+    /// @dev Repay only the selected loan owned by msg.sender in this market.
+    function repayByLoan(bytes32 id, bytes32 loanId, uint256 units) external;
+
     /// @dev Settles a defaulted loan: the option keeper sells the put + BTC off-chain and reports net proceeds.
     function settle(bytes32 id, uint256 proceeds) external;
 

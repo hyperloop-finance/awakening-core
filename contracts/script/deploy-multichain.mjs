@@ -39,7 +39,8 @@ const previous=JSON.parse(readFileSync(canonical,'utf8'));
 const releaseDir=resolve(root,'contracts/deployments/releases');mkdirSync(releaseDir,{recursive:true});
 const output=resolve(releaseDir,`${release}-${network}.json`);
 const reused=Object.fromEntries(['TestBTC','TestUSDC','TestUSDT','TestTesla','TestNVIDIA','TestOracle'].map(name=>[name,previous.contracts[name]]));
-const report=existsSync(output)?JSON.parse(readFileSync(output,'utf8')):{network,chainId:config.id,borrowTermsVersion:1,release,deploymentDate:new Date().toISOString().slice(0,10),sourceCommit,script:'contracts/script/deploy-multichain.mjs',compiler:'0.8.34',evmVersion:'cancun',optimizerRuns:800,viaIR:true,deployer:account.address,contracts:reused,roles:{custodian:account.address,optionKeeper:account.address,feeSetter:account.address},transactions:[],markets:[],verification:{complete:false}};
+const report=existsSync(output)?JSON.parse(readFileSync(output,'utf8')):{network,chainId:config.id,borrowTermsVersion:2,release,deploymentDate:new Date().toISOString().slice(0,10),sourceCommit,script:'contracts/script/deploy-multichain.mjs',compiler:'0.8.34',evmVersion:'cancun',optimizerRuns:800,viaIR:true,deployer:account.address,contracts:reused,roles:{custodian:account.address,optionKeeper:account.address,feeSetter:account.address},transactions:[],markets:[],verification:{complete:false}};
+if(report.borrowTermsVersion!==2)throw Error('Cannot resume a legacy Offer-schema deployment.');
 if(report.sourceCommit!==sourceCommit)throw Error('Cannot resume a release built from another commit.');
 if(report.deployer.toLowerCase()!==account.address.toLowerCase()||report.chainId!==config.id)throw Error('Deployment report belongs to another signer/network');
 function save(){writeFileSync(output,JSON.stringify(report,null,2)+'\n');}
@@ -91,7 +92,7 @@ for(const {key,...meta}of tokenMetadata){
  faucet.tokens.push({...meta,address,claimAmount:'1000',claimTx:report.transactions.find(t=>t.action==='faucet '+key).hash});
 }
 if(Number(await read(core,'Awakening','INITIAL_CHAIN_ID'))!==config.id)throw Error('Core chain mismatch');
-if(Number(await read(core,'Awakening','BORROW_TERMS_VERSION'))!==1)throw Error('Missing signed collateral support');
+if(Number(await read(core,'Awakening','BORROW_TERMS_VERSION'))!==2)throw Error('Missing signed maxLtv support');
 for(const[fn,address]of [['optionVault',vault],['pat',pat],['settlement',settlement],['optionKeeper',account.address],['feeSetter',account.address]])if((await read(core,'Awakening',fn)).toLowerCase()!==address.toLowerCase())throw Error('Wrong role/link '+fn);
 if((await read(pat,'AttestedPAT','CUSTODIAN')).toLowerCase()!==account.address.toLowerCase())throw Error('Wrong custodian');
 report.verification={complete:true,topLevelContractCodePresent:true,rolesAndContractLinksReadBack:true,explorerSourceVerificationCompleted:false,frontendBackendIntegrationCompleted:false,integrationProtection:'SIMULATED_TEST_PROTECTION'};save();

@@ -14,7 +14,7 @@ bytes constant COLLATERAL_PARAMS_TYPE = "CollateralParams(address token,address 
 bytes constant MARKET_TYPE =
     "Market(address loanToken,CollateralParams[] collateralParams,uint256 maturity,uint256 maxStrike,uint256 penaltyPct,address enterGate)";
 bytes constant OFFER_TYPE =
-    "Offer(Market market,bool buy,address maker,uint256 start,uint256 expiry,uint256 tick,bytes32 group,address callback,bytes callbackData,address receiverIfMakerIsSeller,address ratifier,bool reduceOnly,uint256 maxUnits,uint256 maxAssets,uint256 maxCollateral)";
+    "Offer(Market market,bool buy,address maker,uint256 start,uint256 expiry,uint256 tick,bytes32 group,address callback,bytes callbackData,address receiverIfMakerIsSeller,address ratifier,bool reduceOnly,uint256 maxUnits,uint256 maxAssets,uint256 maxCollateral,uint256 maxLtv)";
 
 contract HashLibTest is Test {
     function testCollateralParamsTypeHash() public pure {

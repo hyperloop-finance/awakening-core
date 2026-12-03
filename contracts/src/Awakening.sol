@@ -149,10 +149,13 @@ contract Awakening is IAwakening {
     mapping(bytes32 loanId => Loan) internal _loans;
     mapping(bytes32 id => mapping(address borrower => bytes32 loanId)) internal _borrowerLoan;
     mapping(bytes32 id => bytes32[]) internal _marketLoanIds;
-    uint256 public constant BORROW_TERMS_VERSION = 1;
+    uint256 public constant BORROW_TERMS_VERSION = 2;
     uint256 public pendingNonce;
     /// @dev Aggregate pending/completed borrower-maker allocation; only cancelled takes restore this budget.
     mapping(address maker => mapping(bytes32 group => uint256)) public consumedCollateral;
+    // Append only: mirrored by AwakeningLoans.LoanStorage for delegatecall.
+    mapping(bytes32 id => mapping(address borrower => bytes32[])) internal _activeBorrowerLoans;
+    mapping(bytes32 loanId => uint256) internal _activeLoanIndexPlusOne;
 
     /// CONSTRUCTOR ///
 
@@ -324,6 +327,7 @@ contract Awakening is IAwakening {
         bytes memory takerCallbackData
     ) external returns (uint256, uint256) {
         require(taker == msg.sender || isAuthorized[taker][msg.sender], TakerUnauthorized());
+        require(offer.maxLtv == 0, LtvRequiresTakeInit());
         require(offer.maxCollateral == 0, InvalidOfferCaps());
         bytes32 id = touchMarket(offer.market);
         MarketState storage _marketState = marketState[id];
@@ -357,6 +361,8 @@ contract Awakening is IAwakening {
         }
 
         (address buyer, address seller) = offer.buy ? (offer.maker, taker) : (taker, offer.maker);
+        // Legacy netting must not mutate debt accounted for by individual protected loans.
+        require(_borrowerLoan[id][buyer] == 0 && _borrowerLoan[id][seller] == 0, TrackedLoanRequiresSettlement());
         Position storage buyerPos = position[id][buyer];
         Position storage sellerPos = position[id][seller];
 
@@ -366,6 +372,12 @@ contract Awakening is IAwakening {
         uint256 buyerCreditIncrease = UtilsLib.zeroFloorSub(units, buyerPos.debt);
         uint256 sellerCreditDecrease = UtilsLib.min(units, sellerPos.credit);
         uint256 sellerDebtIncrease = units - sellerCreditDecrease;
+        // In protected-loan deployments, every new debt must have its own escrow and PAT.
+        // Bare legacy deployments retain their historical trade semantics.
+        require(
+            sellerDebtIncrease == 0 || (optionVault == address(0) && pat == address(0) && settlement == address(0)),
+            NewLoanRequiresTakeInit()
+        );
         uint128 buyerPendingFeeIncrease =
             UtilsLib.toUint128(buyerCreditIncrease.mulDivDown(_marketState.continuousFee * timeToMaturity, WAD));
         uint128 sellerPendingFeeDecrease = sellerPos.credit > 0
@@ -561,6 +573,7 @@ contract Awakening is IAwakening {
         require(onBehalf == msg.sender || isAuthorized[onBehalf][msg.sender], Unauthorized());
         bytes32 id = touchMarket(market);
 
+        require(_borrowerLoan[id][onBehalf] == 0, TrackedLoanRequiresSettlement());
         position[id][onBehalf].debt -= UtilsLib.toUint128(units);
         marketState[id].withdrawable += UtilsLib.toUint128(units);
 
@@ -626,7 +639,6 @@ contract Awakening is IAwakening {
 
         SafeTransferLib.safeTransfer(collateralToken, receiver, assets);
     }
-
 
     /// @dev Passing type(uint256).max cancels all offers in the group (and never reverts).
     function setConsumed(bytes32 group, uint256 amount, address onBehalf) external {
@@ -765,6 +777,14 @@ contract Awakening is IAwakening {
 
     function borrowerLoan(bytes32 id, address borrower) external view returns (bytes32) {
         return _borrowerLoan[id][borrower];
+    }
+
+    function activeBorrowerLoanCount(bytes32 id, address borrower) external view returns (uint256) {
+        return _activeBorrowerLoans[id][borrower].length;
+    }
+
+    function activeBorrowerLoanIds(bytes32 id, address borrower, uint256 index) external view returns (bytes32) {
+        return _activeBorrowerLoans[id][borrower][index];
     }
 
     function marketLoanCount(bytes32 id) external view returns (uint256) {

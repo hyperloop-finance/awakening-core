@@ -52,11 +52,30 @@ contract AwakeningSettlement is IAwakeningSettlement {
     /// @dev Borrower repays principal and reclaims collateral once fully repaid. Repayment is allowed before maturity
     /// (early repayment, D8 — the put is kept for resale) and after the oracle read (normal repayment).
     function repay(bytes32 id, uint256 units) external {
-        require(
-            _state[id] == SettlementState.PRE_MATURITY || _state[id] == SettlementState.ORACLE_READ, InvalidState()
-        );
+        require(_state[id] == SettlementState.PRE_MATURITY || _state[id] == SettlementState.ORACLE_READ, InvalidState());
 
-        bytes32 loanId = IAwakening(AWAKENING).borrowerLoan(id, msg.sender);
+        require(units > 0, IAwakening.ZeroUnits());
+        require(units <= IAwakening(AWAKENING).debtOf(id, msg.sender), IAwakening.RepayExceedsRemaining());
+        uint256 remaining = units;
+        // Full repayments remove the selected loan from the active index in O(1).
+        // For many loans, callers can instead use repayByLoan to bound transaction gas.
+        while (remaining != 0) {
+            bytes32 loanId = IAwakening(AWAKENING).borrowerLoan(id, msg.sender);
+            Loan memory loan = IAwakening(AWAKENING).loans(loanId);
+            require(loan.borrower == msg.sender && loan.id == id, IAwakening.LoanNotFound());
+            uint256 payment = UtilsLib.min(remaining, loan.principal - loan.lastRepaid);
+            require(payment > 0, IAwakening.LoanNotFound());
+            IAwakening(AWAKENING).repayLoan(loanId, payment, msg.sender);
+            remaining -= payment;
+        }
+    }
+
+    /// @dev Repay a specific loan without scanning other loans in this market.
+    function repayByLoan(bytes32 id, bytes32 loanId, uint256 units) external {
+        require(_state[id] == SettlementState.PRE_MATURITY || _state[id] == SettlementState.ORACLE_READ, InvalidState());
+        Loan memory loan = IAwakening(AWAKENING).loans(loanId);
+        require(loan.borrower == msg.sender, IAwakening.OnlyBorrower());
+        require(loan.id == id, IAwakening.LoanNotFound());
         IAwakening(AWAKENING).repayLoan(loanId, units, msg.sender);
     }
 
@@ -147,6 +166,8 @@ contract AwakeningSettlement is IAwakeningSettlement {
     /// from the keeper into Awakening and credited to the borrower for later claim.
     function reportPutResale(bytes32 id, bytes32 loanId, uint256 proceeds) external {
         require(msg.sender == IAwakening(AWAKENING).optionKeeper(), NotOptionKeeper());
+        Loan memory loan = IAwakening(AWAKENING).loans(loanId);
+        require(loan.borrower != address(0) && loan.id == id, IAwakening.LoanNotFound());
 
         Market memory market = IAwakening(AWAKENING).toMarket(id);
         address loanToken = market.loanToken;

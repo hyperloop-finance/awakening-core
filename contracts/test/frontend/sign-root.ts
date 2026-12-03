@@ -53,6 +53,7 @@ function buildTypes(height: number) {
       { name: "maxUnits", type: "uint256" },
       { name: "maxAssets", type: "uint256" },
       { name: "maxCollateral", type: "uint256" },
+      { name: "maxLtv", type: "uint256" },
     ],
   };
 }
@@ -81,6 +82,7 @@ function defaultOffer(number: string) {
     maxUnits: "0",
     maxAssets: "0",
     maxCollateral: "0",
+    maxLtv: "0",
   };
 }
 

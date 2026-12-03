@@ -34,6 +34,7 @@ struct Offer {
     uint256 maxUnits;
     uint256 maxAssets; // buyerAssets if offer.buy else sellerAssets
     uint256 maxCollateral; // signed aggregate collateral budget for borrower-maker takeInit
+    uint256 maxLtv; // Max gross borrower principal / oracle collateral value, WAD. 0 disables this offer limit.
 }
 
 /// @dev Settlement fee cbp values and the continuous fee are 0 until the market is created, then set to the default
@@ -93,7 +94,14 @@ struct Loan {
     uint256 claimablePutProceeds;
 }
 
-enum SettlementState { PRE_MATURITY, ORACLE_READ, PAT_REDEEMED, REPAY_WINDOW_OPEN, REPAY_WINDOW_CLOSED, FINAL }
+enum SettlementState {
+    PRE_MATURITY,
+    ORACLE_READ,
+    PAT_REDEEMED,
+    REPAY_WINDOW_OPEN,
+    REPAY_WINDOW_CLOSED,
+    FINAL
+}
 
 interface IAwakening {
     /// @dev Emitted by the loan delegatecall implementation; exposed here for core ABI consumers.
@@ -117,6 +125,12 @@ interface IAwakening {
     error InvalidCollateralParams();
     error InvalidFeeIndex();
     error InvalidOfferCaps();
+    error InvalidMaxLtv();
+    error TrackedLoanRequiresSettlement();
+    error NewLoanRequiresTakeInit();
+    error InvalidOraclePrice();
+    error MaxLtvExceeded();
+    error LtvRequiresTakeInit();
     error InvalidTickSpacing();
     error MakerCreditOrDebtIncreased();
     error MaturityTooFar();
@@ -177,7 +191,10 @@ interface IAwakening {
     function optionVault() external view returns (address);
     function pat() external view returns (address);
     function settlement() external view returns (address);
+    /// @dev Compatibility pointer to one outstanding loan; 0 when all principal is repaid.
     function borrowerLoan(bytes32 id, address borrower) external view returns (bytes32);
+    function activeBorrowerLoanCount(bytes32 id, address borrower) external view returns (uint256);
+    function activeBorrowerLoanIds(bytes32 id, address borrower, uint256 index) external view returns (bytes32);
     function marketLoanCount(bytes32 id) external view returns (uint256);
     function marketLoanIds(bytes32 id, uint256 index) external view returns (bytes32);
     function pendingTakes(bytes32 pendingId) external view returns (PendingTake memory);

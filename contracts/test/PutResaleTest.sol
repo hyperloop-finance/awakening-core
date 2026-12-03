@@ -130,7 +130,7 @@ contract PutResaleTest is BaseTest {
         Loan memory loan = awakening.loans(loanId);
         assertEq(loan.borrower, borrower, "loan kept");
         assertEq(loan.lastRepaid, units, "lastRepaid == principal");
-        assertEq(awakening.borrowerLoan(id, borrower), loanId, "borrowerLoan still points");
+        assertEq(awakening.borrowerLoan(id, borrower), 0, "no outstanding loan; resale record retained by loanId");
     }
 
     function testReportPutResaleAndClaim(uint256 units, uint256 collateral, uint256 proceeds) public {

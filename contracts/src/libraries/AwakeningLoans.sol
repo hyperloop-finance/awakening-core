@@ -5,6 +5,7 @@ pragma solidity 0.8.34;
 import {IAwakening, Offer, MarketState, Position, PendingTake, Loan} from "../interfaces/IAwakening.sol";
 import {IOptionVault} from "../interfaces/IOptionVault.sol";
 import {IPAT, OptionTerms} from "../interfaces/IPAT.sol";
+import {IOracle} from "../interfaces/IOracle.sol";
 import {IRatifier} from "../interfaces/IRatifier.sol";
 import {IEnterGate} from "../interfaces/IGate.sol";
 import {FullMath} from "./FullMath.sol";
@@ -39,7 +40,7 @@ contract AwakeningLoans {
     }
 
     /// @dev Loan lifecycle storage, stored at slot 15 to mirror Awakening.sol's `_pendingTakes` ..
-    /// `consumedCollateral`.
+    /// the appended active-loan indexes.
     struct LoanStorage {
         mapping(bytes32 => PendingTake) pendingTakes;
         mapping(bytes32 => Loan) loans;
@@ -47,6 +48,8 @@ contract AwakeningLoans {
         mapping(bytes32 => bytes32[]) marketLoanIds;
         uint256 pendingNonce;
         mapping(address => mapping(bytes32 => uint256)) consumedCollateral;
+        mapping(bytes32 => mapping(address => bytes32[])) activeBorrowerLoans;
+        mapping(bytes32 => uint256) activeLoanIndexPlusOne;
     }
 
     /// STORAGE SLOTS (mirror of Awakening.sol) ///
@@ -153,6 +156,8 @@ contract AwakeningLoans {
         returns (bytes32 pendingId)
     {
         require(taker == msg.sender || _isAuthorized(taker, msg.sender), IAwakening.TakerUnauthorized());
+        require(!offer.reduceOnly, IAwakening.MakerCreditOrDebtIncreased());
+        require(offer.maxLtv <= WAD, IAwakening.InvalidMaxLtv());
         require(collateral > 0, IAwakening.ZeroCollateral());
         require(units > 0, IAwakening.ZeroUnits());
         require(
@@ -183,6 +188,16 @@ contract AwakeningLoans {
         uint256 buyerPrice = sellerPrice + _settlementFee;
         uint256 buyerAssets = offer.buy ? units.mulDivDown(buyerPrice, WAD) : units.mulDivUp(buyerPrice, WAD);
         uint256 sellerAssets = offer.buy ? units.mulDivDown(sellerPrice, WAD) : units.mulDivUp(sellerPrice, WAD);
+
+        // LTV uses gross borrower proceeds before the option premium, not maturity debt.
+        // At initiation both funds and collateral are escrowed; later price moves do not liquidate the loan.
+        if (offer.maxLtv != 0) {
+            uint256 oraclePrice = IOracle(offer.market.collateralParams[0].oracle).price();
+            require(oraclePrice != 0, IAwakening.InvalidOraclePrice());
+            uint256 collateralValue = FullMath.mulDivDown(collateral, oraclePrice, ORACLE_PRICE_SCALE);
+            uint256 allowedPrincipal = FullMath.mulDivDown(collateralValue, offer.maxLtv, WAD);
+            require(sellerAssets <= allowedPrincipal, IAwakening.MaxLtvExceeded());
+        }
 
         uint256 newConsumed;
         if (offer.maxAssets > 0) {
@@ -319,7 +334,6 @@ contract AwakeningLoans {
         _addClaimableSettlementFee(data.loanToken, data.settlementFee);
 
         LoanStorage storage ls = _loanStorage();
-        require(ls.borrowerLoan[data.id][data.borrower] == 0, IAwakening.LoanAlreadyExists());
 
         ls.loans[pendingId] = Loan({
             id: data.id,
@@ -334,7 +348,10 @@ contract AwakeningLoans {
             lastRepaid: 0,
             claimablePutProceeds: 0
         });
-        ls.borrowerLoan[data.id][data.borrower] = pendingId;
+        bytes32[] storage active = ls.activeBorrowerLoans[data.id][data.borrower];
+        active.push(pendingId);
+        ls.activeLoanIndexPlusOne[pendingId] = active.length;
+        ls.borrowerLoan[data.id][data.borrower] = active[0];
         ls.marketLoanIds[data.id].push(pendingId);
 
         emit EventsLib.TakeCompleted(pendingId, data.premium, _pat(), data.patTokenId);
@@ -402,8 +419,24 @@ contract AwakeningLoans {
         );
     }
 
+    /// @dev O(1) removal; early-repaid records may survive for option resale claims.
+    function _removeActiveLoan(bytes32 loanId, bytes32 id, address borrower) internal {
+        LoanStorage storage ls = _loanStorage();
+        uint256 indexPlusOne = ls.activeLoanIndexPlusOne[loanId];
+        if (indexPlusOne == 0) return;
+        bytes32[] storage active = ls.activeBorrowerLoans[id][borrower];
+        uint256 index = indexPlusOne - 1;
+        bytes32 last = active[active.length - 1];
+        active[index] = last;
+        ls.activeLoanIndexPlusOne[last] = indexPlusOne;
+        active.pop();
+        delete ls.activeLoanIndexPlusOne[loanId];
+        ls.borrowerLoan[id][borrower] = active.length == 0 ? bytes32(0) : active[0];
+    }
+
     function repayLoan(bytes32 loanId, uint256 units, address payer) external {
         require(msg.sender == _settlement(), IAwakening.OnlySettlement());
+        require(units > 0, IAwakening.ZeroUnits());
         Loan storage loan = _loanStorage().loans[loanId];
         require(loan.borrower != address(0), IAwakening.LoanNotFound());
         require(units <= loan.principal - loan.lastRepaid, IAwakening.RepayExceedsRemaining());
@@ -423,11 +456,11 @@ contract AwakeningLoans {
             bytes32 id = loan.id;
             address borrower = loan.borrower;
             uint256 collateral = loan.collateral;
+            _removeActiveLoan(loanId, id, borrower);
             _returnLoanCollateral(id, borrower, collateral, borrower);
 
             if (block.timestamp >= loan.expiry) {
                 LoanStorage storage ls = _loanStorage();
-                ls.borrowerLoan[id][borrower] = 0;
                 delete ls.loans[loanId];
             }
         }
@@ -447,7 +480,7 @@ contract AwakeningLoans {
         _marketState(id).withdrawable += UtilsLib.toUint128(remaining);
 
         LoanStorage storage ls = _loanStorage();
-        ls.borrowerLoan[id][borrower] = 0;
+        _removeActiveLoan(loanId, id, borrower);
         delete ls.loans[loanId];
 
         _returnLoanCollateral(id, borrower, collateral, collateralReceiver);
@@ -483,7 +516,6 @@ contract AwakeningLoans {
         address loanToken = IAwakening(address(this)).toMarket(id).loanToken;
 
         LoanStorage storage ls = _loanStorage();
-        ls.borrowerLoan[id][borrower] = 0;
         delete ls.loans[loanId];
 
         emit EventsLib.PutProceedsClaimed(loanId, id, borrower, receiver, proceeds);
